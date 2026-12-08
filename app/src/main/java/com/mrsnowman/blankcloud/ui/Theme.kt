@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -46,6 +47,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.request.allowHardware
+import coil3.toBitmap
 import com.mrsnowman.blankcloud.link.PcTheme
 import kotlin.math.abs
 import kotlin.math.max
@@ -103,6 +106,50 @@ fun autoTheme(accent: String): Palette {
 }
 
 fun paletteOf(name: String, accent: String): Palette = themes.firstOrNull { it.name == name } ?: autoTheme(accent)
+
+/** The cover's most prominent vivid color (hue histogram weighted by saturation), as on the desktop; grey covers give silver. */
+fun coverAccent(bmp: android.graphics.Bitmap): String {
+    val bins = 24
+    val w = FloatArray(bins); val sr = FloatArray(bins); val sg = FloatArray(bins); val sb = FloatArray(bins)
+    val px = IntArray(bmp.width * bmp.height)
+    bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+    val hsl = FloatArray(3)
+    for (c in px) {
+        androidx.core.graphics.ColorUtils.colorToHSL(c, hsl)
+        val s = hsl[1]; val l = hsl[2]
+        if (s < 0.18f || l < 0.12f || l > 0.92f) continue
+        val k = s * (1 - abs(l - 0.5f) * 1.4f)
+        val b = (hsl[0] / 360f * bins).toInt() % bins
+        w[b] += k; sr[b] += (c shr 16 and 255) * k; sg[b] += (c shr 8 and 255) * k; sb[b] += (c and 255) * k
+    }
+    fun score(i: Int) = w[i] + 0.5f * (w[(i + 1) % bins] + w[(i + bins - 1) % bins])
+    val best = (0 until bins).maxByOrNull(::score) ?: 0
+    if (w[best] < px.size * 0.01f) return "#B8C4D6"
+    return "#%02X%02X%02X".format((sr[best] / w[best]).toInt().coerceIn(0, 255), (sg[best] / w[best]).toInt().coerceIn(0, 255), (sb[best] / w[best]).toInt().coerceIn(0, 255))
+}
+
+/** The "adapted" theme: the accent of the playing track's cover (empty until one is read). */
+@Composable
+fun adaptedAccent(cover: String, on: Boolean): String {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var accent by remember { androidx.compose.runtime.mutableStateOf("") }
+    LaunchedEffect(cover, on) {
+        if (!on || cover.isEmpty()) return@LaunchedEffect
+        runCatching {
+            val res = coil3.SingletonImageLoader.get(ctx).execute(coil3.request.ImageRequest.Builder(ctx).data(cover).size(48).allowHardware(false).build())
+            val bmp = res.image?.toBitmap() ?: return@runCatching
+            accent = coverAccent(bmp)
+        }
+    }
+    return accent
+}
+
+/** Every color of the palette flows to its new value: changing the theme or the track never snaps. */
+@Composable
+fun animated(p: Palette, ms: Int = 700): Palette {
+    @Composable fun c(x: Color) = androidx.compose.animation.animateColorAsState(x, androidx.compose.animation.core.tween(ms), label = "pal").value
+    return Palette(p.name, c(p.a), c(p.b), c(p.c), c(p.text), c(p.dim), c(p.deep), c(p.play), c(p.bg))
+}
 
 fun paletteOf(t: PcTheme): Palette = Palette(t.name, hex(t.a), hex(t.b), hex(t.c), hex(t.text), hex(t.dim), hex(t.deep), hex(t.play))
 
@@ -191,19 +238,43 @@ fun Panel(modifier: Modifier = Modifier, focused: Boolean = false, pad: PaddingV
 fun IconBtn(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 44.dp, tint: Color = pal.text, on: Boolean = false, filled: Boolean = false, desc: String? = null, onClick: () -> Unit) {
     val p = pal
     val s = sty
-    val bg = when {
-        filled -> p.a
-        on -> p.a.copy(alpha = 0.18f)
-        s == Style.Retro -> p.deep
-        else -> Color.Transparent
+    val src = remember { MutableInteractionSource() }
+    val base = modifier.size(size).pressScale(src).then(if (filled || sty == Style.Retro) Modifier.snowy() else Modifier)
+    val ink: Color
+    val m: Modifier
+    when (s) {
+        Style.Retro -> { // a bevelled key of an old deck
+            val bg = if (filled) p.a else if (on) lerp(p.deep, p.a, 0.5f) else p.deep
+            m = base.background(bg).drawBehind {
+                val w = 2.dp.toPx()
+                drawLine(Color.White.copy(alpha = 0.28f), Offset(0f, w / 2), Offset(this.size.width, w / 2), w); drawLine(Color.White.copy(alpha = 0.28f), Offset(w / 2, 0f), Offset(w / 2, this.size.height), w)
+                drawLine(Color.Black.copy(alpha = 0.55f), Offset(0f, this.size.height - w / 2), Offset(this.size.width, this.size.height - w / 2), w)
+                drawLine(Color.Black.copy(alpha = 0.55f), Offset(this.size.width - w / 2, 0f), Offset(this.size.width - w / 2, this.size.height), w)
+            }
+            ink = if (filled) p.bg else if (on) p.text else tint
+        }
+        Style.Cyber -> {
+            m = base.clip(s.btnShape).background(if (filled) cyberYellow else if (on) p.a.copy(alpha = 0.16f) else Color.Transparent)
+                .border(1.dp, if (filled) cyberYellow else if (on) p.a else p.c.copy(alpha = 0.4f), s.btnShape)
+            ink = if (filled) Color.Black else if (on) p.a else tint
+        }
+        Style.Zen -> {
+            m = base.then(if (filled) Modifier.border(1.dp, p.text.copy(alpha = 0.7f), CircleShape) else Modifier).clip(CircleShape)
+            ink = if (on) p.a else tint
+        }
+        Style.Cosmos -> {
+            m = base.drawBehind { if (filled) drawCircle(Brush.radialGradient(listOf(p.a.copy(alpha = 0.45f), Color.Transparent), radius = this.size.minDimension * 0.85f), this.size.minDimension * 0.85f) }
+                .clip(CircleShape).background(if (filled) Brush.linearGradient(listOf(p.a, p.b)) else androidx.compose.ui.graphics.SolidColor(if (on) p.a.copy(alpha = 0.2f) else Color.Transparent))
+            ink = if (filled) p.bg else if (on) p.a else tint
+        }
+        Style.Legacy -> {
+            m = base.clip(s.btnShape).background(if (filled) p.a else if (on) p.a.copy(alpha = 0.18f) else Color.Transparent)
+                .then(if (on) Modifier.border(1.dp, p.a.copy(alpha = 0.6f), s.btnShape) else Modifier)
+            ink = if (filled) p.bg else if (on) p.a else tint
+        }
     }
-    Box(
-        modifier.size(size).clip(s.btnShape).background(bg)
-            .then(if (on && s != Style.Zen) Modifier.border(1.dp, p.a.copy(alpha = 0.6f), s.btnShape) else Modifier)
-            .clickable(remember { MutableInteractionSource() }, ripple(), onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, desc, Modifier.size(size * 0.52f), tint = if (filled) p.bg else if (on) p.a else tint)
+    Box(m.clickable(src, ripple(), onClick = onClick), contentAlignment = Alignment.Center) {
+        androidx.compose.animation.Crossfade(icon, animationSpec = androidx.compose.animation.core.tween(160), label = "icon") { ic -> Icon(ic, desc, Modifier.size(size * 0.52f), tint = ink) }
     }
 }
 
@@ -257,10 +328,35 @@ fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> 
             }
         }
         content()
+        // what lies over the picture: the tube's scanlines (retro), a glitch line now and then (cyber)
+        if (s == Style.Retro || s == Style.Cyber) {
+            val tt = if (s == Style.Cyber) frameTime() else 0f
+            Canvas(Modifier.fillMaxSize()) {
+                if (s == Style.Retro) {
+                    val step = 3.dp.toPx()
+                    var y = 0f
+                    while (y < size.height) { drawRect(Color.Black.copy(alpha = 0.13f), Offset(0f, y), Size(size.width, step / 2)); y += step }
+                    drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.38f)), radius = size.maxDimension * 0.72f))
+                } else if (tt % 5.2f < 0.11f) {
+                    val y = (Random(tt.toInt()).nextFloat() * 0.9f + 0.05f) * size.height
+                    drawRect(p.a.copy(alpha = 0.22f), Offset(0f, y), Size(size.width, 3.dp.toPx()))
+                    drawRect(cyberMagenta.copy(alpha = 0.18f), Offset(size.width * 0.2f, y + 6.dp.toPx()), Size(size.width * 0.55f, 1.5.dp.toPx()))
+                }
+            }
+        }
     }
 }
 
 fun fmtDur(sec: Double): String {
     val s = sec.toInt().coerceAtLeast(0)
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(s / 60, s % 60)
+}
+
+
+/** The app's own icon, for the top of the home screen. */
+@Composable
+fun AppLogo(size: Dp = 30.dp, modifier: Modifier = Modifier) {
+    // the launcher foreground keeps its picture in the middle 56 %: enlarge it to fill the box
+    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.mrsnowman.blankcloud.R.drawable.ic_fg), null,
+        modifier.size(size).graphicsLayer { scaleX = 1.72f; scaleY = 1.72f })
 }

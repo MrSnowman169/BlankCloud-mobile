@@ -248,6 +248,24 @@ object PcLink {
         put("tracks", JSON.encodeToJsonElement(tracks.filter { !it.isLocal }))
     }
 
+    /** Sends a playlist to the computer's library (added there, or replaced when the name is taken; Liked is merged). */
+    suspend fun sendList(pl: Playlist, liked: Boolean = false): Boolean = withContext(Dispatchers.IO) {
+        val d = active ?: return@withContext false
+        val body = buildJsonObject {
+            put("act", "addlist"); put("name", pl.name); put("i", if (liked) 1 else 0)
+            put("tracks", JSON.encodeToJsonElement(pl.tracks.filter { !it.isLocal && it.kind.isEmpty() }))
+        }
+        runCatching { quick.newBuilder().readTimeout(20, TimeUnit.SECONDS).build().newCall(req(d, host, "cmd").post(body.toString().toRequestBody(json)).build()).execute().use { it.isSuccessful } }.getOrDefault(false)
+    }
+
+    fun rename(id: String, name: String) {
+        if (name.isBlank()) return
+        Store.update { s -> s.copy(devices = s.devices.map { if (it.id == id) it.copy(name = name.trim().take(40)) else it }) }
+    }
+
+    /** The address the active computer is reached at right now. */
+    val address: String get() = host
+
     suspend fun search(q: String): List<Track> = withContext(Dispatchers.IO) {
         val d = active ?: return@withContext emptyList()
         get<SearchReply>(d, "search?q=" + java.net.URLEncoder.encode(q, "UTF-8")).tracks

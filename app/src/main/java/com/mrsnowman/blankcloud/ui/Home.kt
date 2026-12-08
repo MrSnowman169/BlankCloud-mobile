@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -38,6 +39,8 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
@@ -53,6 +56,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.animation.togetherWith
+import com.mrsnowman.blankcloud.net.Ytm
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,16 +78,6 @@ import com.mrsnowman.blankcloud.player.Folder
 import com.mrsnowman.blankcloud.player.Local
 import com.mrsnowman.blankcloud.player.Player
 import kotlinx.coroutines.launch
-
-@Composable
-fun Header(title: String, onBack: (() -> Unit)? = null, actions: @Composable () -> Unit = {}) {
-    val p = pal
-    Row(Modifier.fillMaxWidth().padding(start = if (onBack != null) 4.dp else 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (onBack != null) IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, onClick = onBack)
-        T(title, Modifier.weight(1f), color = p.a, size = 22.sp, bold = true, upper = true)
-        actions()
-    }
-}
 
 /** The switch between the two players: online sources and your own files. */
 @Composable
@@ -106,38 +101,50 @@ fun ModeSwitch() {
 @Composable
 fun HomeTab() {
     val set by Store.settings.collectAsState()
-    Column(Modifier.fillMaxSize()) {
-        val list = Ui.openList
-        val folder = Ui.openFolder
-        when {
-            !set.localMode && list != null -> PlaylistView(list)
-            set.localMode && folder != null -> FolderView(folder)
-            else -> {
-                Header("BlankCloud")
-                ModeSwitch()
-                if (set.localMode) LocalHome() else OnlineHome()
+    val list = Ui.openList
+    val folder = Ui.openFolder
+    val key = when { !set.localMode && list != null -> "l$list"; set.localMode && folder != null -> "f" + folder.path; else -> if (set.localMode) "home-local" else "home" }
+    androidx.compose.animation.AnimatedContent(key, transitionSpec = {
+        val dir = if (targetState.startsWith("home")) -1 else 1
+        (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(240)) { it / 6 * dir } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240))) togetherWith
+            (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(180)) { -it / 6 * dir } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)))
+    }, label = "home") { k ->
+        Column(Modifier.fillMaxSize()) {
+            when {
+                k.startsWith("l") -> PlaylistView(k.drop(1).toIntOrNull() ?: 0)
+                k.startsWith("f") -> (folder ?: remember { folder })?.let { FolderView(it) }
+                else -> {
+                    Header("BlankCloud", logo = true)
+                    ModeSwitch()
+                    if (k == "home-local") LocalHome() else OnlineHome()
+                }
             }
         }
     }
 }
 
+/** What can be done with a whole playlist: send it to the computer, rename, delete. */
 @Composable
-private fun RowItem(icon: ImageVector, title: String, sub: String = "", tint: androidx.compose.ui.graphics.Color = pal.b, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
-    val p = pal
-    @OptIn(ExperimentalFoundationApi::class)
-    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLong).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(26.dp), tint = tint)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            T(title, size = 16.sp)
-            if (sub.isNotEmpty()) T(sub, color = p.dim, size = 12.sp)
+private fun PlaylistMenu(i: Int, onClose: () -> Unit) {
+    val lib by Store.library.collectAsState()
+    val online by PcLink.online.collectAsState()
+    val scope = rememberCoroutineScope()
+    val pl = lib.playlists.getOrNull(i) ?: run { onClose(); return }
+    var rename by remember { mutableStateOf(false) }
+    val items = buildList { if (PcLink.active != null) add("send"); if (i > 0) { add("rename"); add("delete") } }
+    if (rename) InputDialog(S("rename"), S("name"), pl.name, { rename = false; onClose() }) { n -> Store.renameList(i, n); rename = false; onClose() }
+    else PickDialog(pl.name, items.map { S("pl.$it") } + S("cancel"), onClose) { k ->
+        when (items.getOrNull(k)) {
+            "send" -> {
+                if (!online) Ui.say(S("pl.sendOff"))
+                else scope.launch { Ui.say(if (PcLink.sendList(pl, liked = i == 0)) S("pl.sent", pl.name, PcLink.active?.name.orEmpty()) else S("pl.sendFail")) }
+                onClose()
+            }
+            "rename" -> rename = true
+            "delete" -> { Store.removeList(i); if (Ui.openList == i) Ui.openList = null; onClose() }
+            else -> onClose()
         }
     }
-}
-
-@Composable
-private fun Section(title: String) {
-    T(title, Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp), color = pal.dim, size = 12.sp, bold = true, upper = true, spacing = 1.5.sp)
 }
 
 @Composable
@@ -150,21 +157,32 @@ private fun OnlineHome() {
     var imp by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf("") }
     var del by remember { mutableStateOf<Int?>(null) }
-    LazyColumn(Modifier.fillMaxSize()) {
-        item { Section(S("lib.playlists")) }
-        itemsIndexed(lib.playlists) { i, pl ->
-            RowItem(if (i == 0) Icons.Rounded.Favorite else Icons.Rounded.QueueMusic, pl.name, S("tracks", pl.tracks.size), tint = if (i == 0) p.play else p.b,
-                onLong = if (i > 0) ({ del = i }) else null) { Ui.openList = i }
+    val liked = lib.playlists.firstOrNull()
+    val rest = lib.playlists.drop(1)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 18.dp)) {
+        if (liked != null) item {
+            LikedHero(liked, onMenu = { del = 0 }, onPlay = { if (liked.tracks.isNotEmpty()) { Player.play(liked.tracks, 0, liked.name); Ui.player = true } else Ui.openList = 0 }) { Ui.openList = 0 }
         }
         item {
-            Spacer(Modifier.height(8.dp))
-            RowItem(Icons.Rounded.Add, S("lib.new"), tint = p.a) { newPl = true }
-            RowItem(Icons.Rounded.Link, S("lib.import"), tint = p.a) { imp = true }
-            if (PcLink.active != null) RowItem(Icons.Rounded.Computer, S("lib.fromPc"), if (pcOnline) PcLink.active?.name.orEmpty() else S("pc.offline"), tint = p.a) {
-                scope.launch { runCatching { PcLink.importLibrary() }.onSuccess { Ui.say(S("lib.fromPcDone", it)) }.onFailure { Ui.say(S("pc.err.net")) } }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ActionTile(Icons.Rounded.Add, S("lib.newShort"), Modifier.weight(1f).fillMaxHeight(), index = 1) { newPl = true }
+                ActionTile(Icons.Rounded.Link, S("lib.importShort"), Modifier.weight(1f).fillMaxHeight(), index = 2) { imp = true }
+                if (PcLink.active != null) ActionTile(Icons.Rounded.Computer, S("lib.fromPcShort"), Modifier.weight(1f).fillMaxHeight(), index = 3) {
+                    if (!pcOnline) Ui.say(S("pc.offline"))
+                    else scope.launch { runCatching { PcLink.importLibrary() }.onSuccess { Ui.say(S("lib.fromPcDone", it)) }.onFailure { Ui.say(S("pc.err.net")) } }
+                }
             }
             if (busy.isNotEmpty()) Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(18.dp), color = p.a, strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); T(busy, color = p.dim, size = 13.sp)
+            }
+        }
+        item { Section(S("lib.playlists")) }
+        if (rest.isEmpty()) item { T(S("lib.noLists"), Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 18.dp), color = p.dim, size = 13.sp, lines = 3, align = TextAlign.Center) }
+        val rows = rest.indices.chunked(2)
+        itemsIndexed(rows) { r, pair ->
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { k -> PlaylistCard(rest[k], 4 + r * 2, Modifier.weight(1f), onMenu = { del = k + 1 }) { Ui.openList = k + 1 } }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
     }
@@ -179,9 +197,7 @@ private fun OnlineHome() {
             busy = ""
         }
     }
-    del?.let { i ->
-        PickDialog(lib.playlists.getOrNull(i)?.name.orEmpty(), listOf(S("delete"), S("cancel")), { del = null }) { k -> if (k == 0) Store.removeList(i); del = null }
-    }
+    del?.let { i -> PlaylistMenu(i) { del = null } }
 }
 
 @Composable
@@ -196,16 +212,28 @@ private fun ListActions(tracks: List<Track>, name: String) {
 private fun PlaylistView(i: Int) {
     val lib by Store.library.collectAsState()
     val st by Player.state.collectAsState()
-    val pl = lib.playlists.getOrNull(i) ?: run { Ui.openList = null; return }
-    Header(pl.name, onBack = { Ui.openList = null })
-    T(S("tracks", pl.tracks.size), Modifier.padding(horizontal = 16.dp), color = pal.dim, size = 12.sp)
+    val pl = lib.playlists.getOrNull(i) ?: return
+    var menu by remember { mutableStateOf(false) }
+    Header(pl.name, onBack = { Ui.openList = null }) { IconBtn(Icons.Rounded.MoreVert, tint = pal.dim) { menu = true } }
+    if (menu) PlaylistMenu(i) { menu = false }
+    T(listInfo(pl.tracks), Modifier.padding(horizontal = if (sty == Style.Zen) 28.dp else 16.dp), color = pal.dim, size = 12.sp)
     ListActions(pl.tracks, pl.name)
     if (pl.tracks.isEmpty()) Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) { T(S("lib.emptyList"), color = pal.dim, lines = 4, align = TextAlign.Center) }
     LazyColumn(Modifier.fillMaxSize()) {
         itemsIndexed(pl.tracks, key = { k, t -> "$k${t.key}" }) { k, t ->
-            TrackRow(t, k, current = st.track?.key == t.key, onMore = { Ui.menu = MenuReq(t, list = i, all = pl.tracks, index = k, name = pl.name) }) { Player.play(pl.tracks, k, pl.name) }
+            TrackRow(t, k, current = st.track?.key == t.key, onMore = { Ui.menu = MenuReq(t, list = i, all = pl.tracks, index = k, name = pl.name) }) { tapTrack(pl.tracks, k, pl.name) }
         }
     }
+}
+
+/** The search lives outside the screen: opening an artist or an album from the results and coming back keeps them. */
+object SearchState {
+    var q by mutableStateOf("")
+    var res by mutableStateOf<List<Track>?>(null)
+    var busy by mutableStateOf(false)
+    var err by mutableStateOf("")
+    var kind by mutableStateOf("all")
+    var asked = 0
 }
 
 @Composable
@@ -214,41 +242,56 @@ fun SearchTab() {
     val set by Store.settings.collectAsState()
     val st by Player.state.collectAsState()
     val scope = rememberCoroutineScope()
-    var q by remember { mutableStateOf("") }
-    var res by remember { mutableStateOf<List<Track>?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var err by remember { mutableStateOf("") }
+    val ss = SearchState
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
-    fun run() {
-        if (q.isBlank()) return
-        focus.clearFocus()
-        busy = true; err = ""
+    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val kinds = if (set.searchSrc == "ytm") listOf("all", "songs", "albums", "playlists", "artists") else listOf("songs", "playlists", "artists")
+    val kind = ss.kind.takeIf { it in kinds } ?: kinds.first()
+    fun run(src: String = set.searchSrc, k: String = kind) {
+        val q = ss.q.trim()
+        if (q.isEmpty()) return
+        focus.clearFocus(); kb?.hide()
+        ss.busy = true; ss.err = ""
+        val n = ++ss.asked
         scope.launch {
-            if (set.localMode) {
-                val w = q.trim().lowercase()
-                res = Local.all().filter { w in it.title.lowercase() || w in it.artist.lowercase() }
-            } else runCatching { Sources.search(set.searchSrc, q.trim()) }.onSuccess { res = it }.onFailure { err = it.message ?: S("noNet"); res = emptyList() }
-            busy = false
+            val r = runCatching {
+                when {
+                    set.localMode -> q.lowercase().let { w -> Local.all().filter { w in it.title.lowercase() || w in it.artist.lowercase() } }
+                    src == "ytm" -> when (k) {
+                        "all" -> runCatching { Sources.withIo { Ytm.searchAll(q) } }.getOrNull()?.takeIf { it.isNotEmpty() } ?: Sources.search("ytm", q)
+                        "songs" -> runCatching { Ytm.search(q, "songs") }.getOrNull()?.takeIf { it.isNotEmpty() } ?: Sources.search("ytm", q)
+                        else -> Ytm.search(q, k)
+                    }
+                    else -> Sources.searchKind(src, q, if (k == "songs" || k == "all") "tracks" else k)
+                }
+            }
+            if (n != ss.asked) return@launch // a newer search is already running
+            r.onSuccess { ss.res = it }.onFailure { ss.err = it.message ?: S("noNet"); ss.res = emptyList() }
+            ss.busy = false
         }
     }
     Column(Modifier.fillMaxSize()) {
         Header(S("tab.search"))
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { Field(q, { q = it }, S(if (set.localMode) "s.localHint" else "s.hint"), leading = Icons.Rounded.Search) { run() } }
-        if (!set.localMode) Row(Modifier.padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("ytm" to "YT Music", "yt" to "YouTube", "sc" to "SoundCloud").forEach { (id, name) ->
-                val on = set.searchSrc == id
-                T(name, Modifier.clip(sty.btnShape).background(if (on) p.a else p.panel).clickable { Store.update { it.copy(searchSrc = id) }; if (q.isNotBlank()) run() }.padding(horizontal = 12.dp, vertical = 7.dp),
-                    color = if (on) p.bg else p.dim, size = 13.sp, bold = on)
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { Field(ss.q, { ss.q = it }, S(if (set.localMode) "s.localHint" else "s.hint"), leading = Icons.Rounded.Search) { run() } }
+        if (!set.localMode) {
+            Chips(listOf("ytm" to "YT Music", "yt" to "YouTube", "sc" to "SoundCloud"), set.searchSrc, Modifier.padding(horizontal = 16.dp)) { id ->
+                Store.update { it.copy(searchSrc = id) }
+                run(id, ss.kind.takeIf { k -> k in (if (id == "ytm") listOf("all", "songs", "albums", "playlists", "artists") else listOf("songs", "playlists", "artists")) } ?: if (id == "ytm") "all" else "songs")
             }
+            Chips(kinds.map { it to S("kind.$it") }, kind, Modifier.padding(horizontal = 16.dp)) { k -> ss.kind = k; run(k = k) }
         }
-        val r = res
+        val r = ss.res
         when {
-            busy -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = p.a) }
+            ss.busy -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = p.a) }
             r == null -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) { T(S(if (set.localMode) "s.localHint" else "s.start"), color = p.dim, lines = 3, align = TextAlign.Center) }
-            r.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) { T(if (err.isNotEmpty()) S("error") + ": " + err.take(120) else S("s.none"), color = p.dim, lines = 4, align = TextAlign.Center) }
-            else -> LazyColumn(Modifier.fillMaxSize()) {
-                itemsIndexed(r) { k, t ->
-                    TrackRow(t, k, current = st.track?.key == t.key, onMore = { Ui.menu = MenuReq(t, all = r, index = k, name = q) }) { Player.play(r, k, q) }
+            r.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) { T(if (ss.err.isNotEmpty()) S("error") + ": " + ss.err.take(120) else S("s.none"), color = p.dim, lines = 4, align = TextAlign.Center) }
+            else -> {
+                val tracks = r.filter { it.kind.isEmpty() }
+                LazyColumn(Modifier.fillMaxSize()) {
+                    itemsIndexed(r) { k, t ->
+                        TrackRow(t, if (t.kind.isEmpty()) tracks.indexOf(t) else -1, current = st.track?.key == t.key && t.kind.isEmpty(),
+                            onMore = if (t.kind.isEmpty()) ({ Ui.menu = MenuReq(t, all = tracks, index = tracks.indexOf(t), name = ss.q) }) else null) { tapTrack(r, k, ss.q) }
+                    }
                 }
             }
         }
@@ -305,7 +348,7 @@ private fun FolderView(f: Folder) {
     }
     val ts = tracks
     if (ts == null) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = p.a) }; return }
-    T(S("tracks", ts.size), Modifier.padding(horizontal = 16.dp), color = p.dim, size = 12.sp)
+    T(listInfo(ts), Modifier.padding(horizontal = if (sty == Style.Zen) 28.dp else 16.dp), color = p.dim, size = 12.sp)
     ListActions(ts, f.name)
     if (ts.isEmpty()) Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         T(S("l.emptyFolder"), color = p.dim, lines = 4, align = TextAlign.Center)
@@ -315,7 +358,7 @@ private fun FolderView(f: Folder) {
         itemsIndexed(ts, key = { _, t -> t.url }) { k, t ->
             // for a local file the line under the title says what it really is: FLAC · 96 kHz · 24 bit
             TrackRow(t, k, current = st.track?.key == t.key, sub = listOf(t.artist, t.query).filter { it.isNotBlank() }.joinToString(" · "),
-                onMore = { Ui.menu = MenuReq(t, folder = f, all = ts, index = k, name = f.name) }) { Player.play(ts, k, f.name) }
+                onMore = { Ui.menu = MenuReq(t, folder = f, all = ts, index = k, name = f.name) }) { tapTrack(ts, k, f.name) }
         }
     }
 }
@@ -337,12 +380,13 @@ fun TrackMenu(m: MenuReq) {
         Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 12.dp)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Thumb(t.cover, 54.dp); Spacer(Modifier.width(12.dp))
-                Column { T(t.title, size = 17.sp, bold = true, lines = 2); T(t.artist, color = p.dim, size = 13.sp) }
+                Column { T(t.title, size = 17.sp, bold = true, lines = 2); T(t.artist, Modifier.clickable { openArtist(t); close() }, color = p.b, size = 13.sp) }
             }
             RowItem(Icons.Rounded.PlayArrow, S("m.play"), tint = p.a) { Player.play(m.all.ifEmpty { listOf(t) }, m.index, m.name); close() }
             val liked = lib.playlists.first().tracks.any { it.key == t.key }
             RowItem(Icons.Rounded.Favorite, S(if (liked) "m.unlike" else "m.like"), tint = p.play) { Store.toggleLike(t); close() }
             RowItem(Icons.AutoMirrored.Rounded.PlaylistAdd, S("m.add")) { addTo = true }
+            if (t.artist.isNotBlank() || t.artistId.isNotBlank()) RowItem(Icons.Rounded.Person, S("m.artist"), t.artist) { openArtist(t); close() }
             if (m.list > 0) RowItem(Icons.Rounded.Delete, S("m.remove")) { Store.editList(m.list) { pl -> pl.copy(tracks = pl.tracks.filter { it.key != t.key }) }; close() }
             if (!t.isLocal) {
                 RowItem(Icons.Rounded.Waves, S("m.wave")) { Player.toggleWave(t); if (!Player.state.value.wave) Player.toggleWave(t); close() }

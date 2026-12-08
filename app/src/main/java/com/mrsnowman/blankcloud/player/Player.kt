@@ -96,7 +96,12 @@ object Player {
                 spec.withUri(Uri.parse(s.url))
             }
         }
-        exo = ExoPlayer.Builder(app, DefaultRenderersFactory(app).setEnableAudioFloatOutput(true))
+        // every buffer passes the tap on its way out: that is what the visualizer and the live cover see
+        val renderers = object : DefaultRenderersFactory(app) {
+            override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink? =
+                super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)?.let { TapSink(it) }
+        }
+        exo = ExoPlayer.Builder(app, renderers.setEnableAudioFloatOutput(true))
             .setMediaSourceFactory(DefaultMediaSourceFactory(app).setDataSourceFactory(resolving))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
@@ -105,7 +110,7 @@ object Player {
         exo.addListener(object : androidx.media3.common.Player.Listener {
             override fun onEvents(player: androidx.media3.common.Player, events: androidx.media3.common.Player.Events) = sync()
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) { retried = ""; sync(); maybeRefill() }
-            override fun onAudioSessionIdChanged(audioSessionId: Int) = applyEq(Store.s.eq)
+            override fun onAudioSessionIdChanged(audioSessionId: Int) { applyEq(Store.s.eq); applyBoost(Store.s.boost) }
             override fun onPlayerError(error: PlaybackException) {
                 val t = _state.value.track
                 // an expired or refused link: ask for a fresh one once, then skip the track
@@ -205,6 +210,14 @@ object Player {
         }
     }
 
+    /** A new stream quality: the cached links are for the old one, so the current track is reopened where it is. */
+    fun reload() {
+        val t = _state.value.track ?: return
+        if (t.isLocal) return
+        val i = exo.currentMediaItemIndex; val pos = exo.currentPosition
+        exo.replaceMediaItem(i, item(t)); exo.seekTo(i, pos); exo.prepare()
+    }
+
     private fun maybeRefill() {
         val st = _state.value
         val want = st.wave || st.repeat == 3
@@ -222,6 +235,23 @@ object Player {
                 exo.addMediaItems(add.map(::item))
                 if (exo.playbackState == androidx.media3.common.Player.STATE_ENDED) { exo.seekToNextMediaItem(); exo.prepare(); exo.play() }
             }
+        }
+    }
+
+    // ---------- volume above 100 % ----------
+
+    private var loud: android.media.audiofx.LoudnessEnhancer? = null
+    private var loudId = C.AUDIO_SESSION_ID_UNSET
+
+    /** 100…200 %, the same curve as on the desktop (mpv): 200 % is about +18 dB, held back by a limiter. */
+    fun applyBoost(pct: Int) {
+        runCatching {
+            val id = exo.audioSessionId
+            if (id == C.AUDIO_SESSION_ID_UNSET) return
+            if (loud == null || loudId != id) { loud?.release(); loud = android.media.audiofx.LoudnessEnhancer(id); loudId = id }
+            val gain = if (pct > 100) (6000 * kotlin.math.log10(pct.coerceAtMost(200) / 100.0)).toInt() else 0
+            loud?.setTargetGain(gain)
+            loud?.enabled = gain > 0
         }
     }
 

@@ -2,6 +2,17 @@ package com.mrsnowman.blankcloud.ui
 
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -93,6 +104,8 @@ object Ui {
     var toast by mutableStateOf("")
     var toastN by mutableIntStateOf(0)
     var scanAsk by mutableIntStateOf(0)      // bump to open the QR scanner
+    val browse = androidx.compose.runtime.mutableStateListOf<Track>() // opened artist / album / playlist pages, the last on top
+    var setPage by mutableStateOf("")        // settings: "" the list · sound · look · link
 
     fun say(s: String) { toast = s; toastN++ }
 }
@@ -123,11 +136,17 @@ fun AppRoot() {
     val took by PcLink.took.collectAsState()
     LaunchedEffect(took) { if (took != 0L) { Ui.say(S("pc.took", Player.state.value.track?.title.orEmpty())); Ui.player = true } }
 
-    BcTheme(paletteOf(set.theme, set.accent), Style.of(set.style)) {
-        Backdrop {
-            if (!set.setupDone) Onboarding() else Main()
+    // "adapted": the colors of the cover of what plays; any change of colors flows instead of snapping
+    val now by Player.state.collectAsState()
+    val adapted = set.theme == "adapted"
+    val accent = adaptedAccent(now.track?.cover.orEmpty(), adapted)
+    val base = if (adapted) autoTheme(accent.ifEmpty { set.accent }).copy(name = "adapted") else paletteOf(set.theme, set.accent)
+    BcTheme(animated(base), Style.of(set.style)) {
+        Backdrop(Modifier.snowTouch()) {
+            androidx.compose.animation.Crossfade(set.setupDone, label = "setup") { done -> if (!done) Onboarding() else Box(Modifier.fillMaxSize()) { Main() } }
             Toast()
         }
+        if (set.snow) { SnowField.top = if (Ui.player) 1 else 0; Snow() }
     }
 }
 
@@ -206,20 +225,6 @@ fun CodeEntry() {
 }
 
 @Composable
-fun BigButton(text: String, modifier: Modifier = Modifier, primary: Boolean = false, icon: ImageVector? = null, onClick: () -> Unit) {
-    val p = pal
-    val s = sty
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 50.dp).clip(s.btnShape.let { if (s == Style.Zen || s == Style.Cosmos) androidx.compose.foundation.shape.RoundedCornerShape(26.dp) else it })
-            .background(if (primary) p.a else p.panel).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) { Icon(icon, null, Modifier.size(22.dp), tint = if (primary) p.bg else p.a); Spacer(Modifier.width(10.dp)) }
-        T(text, color = if (primary) p.bg else p.text, size = 16.sp, bold = primary, upper = true, lines = 2, align = TextAlign.Center)
-    }
-}
-
-@Composable
 fun InputDialog(title: String, hint: String, initial: String, onDismiss: () -> Unit, onDone: (String) -> Unit) {
     val p = pal
     var text by remember { mutableStateOf(initial) }
@@ -242,7 +247,7 @@ fun InputDialog(title: String, hint: String, initial: String, onDismiss: () -> U
 @Composable
 fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, leading: ImageVector? = null, onDone: () -> Unit = {}) {
     val p = pal
-    Row(Modifier.fillMaxWidth().clip(sty.btnShape.let { if (sty == Style.Zen || sty == Style.Cosmos) androidx.compose.foundation.shape.RoundedCornerShape(24.dp) else it }).background(p.panel).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().snowy().clip(sty.btnShape.let { if (sty == Style.Zen || sty == Style.Cosmos) androidx.compose.foundation.shape.RoundedCornerShape(24.dp) else it }).background(p.panel).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (leading != null) { Icon(leading, null, Modifier.size(20.dp), tint = p.dim); Spacer(Modifier.width(10.dp)) }
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) T(hint, color = p.dim, size = 16.sp)
@@ -270,28 +275,37 @@ fun PickDialog(title: String, items: List<String>, onDismiss: () -> Unit, onPick
 
 @Composable
 private fun Main() {
-    val p = pal
     val pc by PcLink.state.collectAsState()
-    BackHandler(Ui.player || Ui.karaoke || Ui.queue || Ui.eq || Ui.openList != null || Ui.openFolder != null) {
+    BackHandler(Ui.player || Ui.karaoke || Ui.queue || Ui.eq || Ui.browse.isNotEmpty() || Ui.openList != null || Ui.openFolder != null || (Ui.tab == 3 && Ui.setPage.isNotEmpty())) {
         when {
             Ui.eq -> Ui.eq = false
             Ui.queue -> Ui.queue = false
             Ui.karaoke -> Ui.karaoke = false
             Ui.player -> Ui.player = false
+            Ui.tab == 3 && Ui.setPage.isNotEmpty() -> Ui.setPage = ""
+            Ui.browse.isNotEmpty() && Ui.tab <= 1 -> Ui.browse.removeLastOrNull()
             Ui.openList != null -> Ui.openList = null
             else -> Ui.openFolder = null
         }
     }
     val tabs: @Composable (Modifier) -> Unit = { m ->
-        Box(m) {
-            when (Ui.tab) {
-                0 -> HomeTab()
-                1 -> SearchTab()
-                2 -> { // the remote wears the computer's theme and style
-                    val st = pc
-                    if (st != null && st.theme.a.isNotEmpty()) BcTheme(paletteOf(st.theme), Style.of(st.style)) { Backdrop { PcTab() } } else PcTab()
+        // a tab or a page opened over it; screens slide in from the side they come from
+        val key = if (Ui.browse.isNotEmpty() && Ui.tab <= 1) 100 + Ui.browse.size else Ui.tab
+        AnimatedContent(key, m, transitionSpec = {
+            val dir = if (targetState > initialState) 1 else -1
+            (slideInHorizontally(tween(260)) { it / 6 * dir } + fadeIn(tween(260))) togetherWith (slideOutHorizontally(tween(200)) { -it / 6 * dir } + fadeOut(tween(160)))
+        }, label = "tabs") { k ->
+            Box(Modifier.fillMaxSize()) {
+                when {
+                    k > 100 -> Ui.browse.getOrNull(k - 101)?.let { BrowseScreen(it) }
+                    k == 0 -> HomeTab()
+                    k == 1 -> SearchTab()
+                    k == 2 -> { // the remote wears the computer's theme and style
+                        val st = pc
+                        if (st != null && st.theme.a.isNotEmpty()) BcTheme(animated(paletteOf(st.theme)), Style.of(st.style)) { Backdrop { PcTab() } } else PcTab()
+                    }
+                    else -> SettingsTab()
                 }
-                else -> SettingsTab()
             }
         }
     }
@@ -300,58 +314,21 @@ private fun Main() {
             NavBar(true)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 tabs(Modifier.weight(1f).fillMaxWidth())
-                if (Ui.tab != 2) MiniPlayer()
+                AnimatedVisibility(Ui.tab != 2, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { Box(Modifier.snowy()) { MiniPlayer() } }
             }
         } else Column(Modifier.fillMaxSize()) {
             tabs(Modifier.weight(1f).fillMaxWidth())
-            if (Ui.tab != 2) MiniPlayer()
+            AnimatedVisibility(Ui.tab != 2, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { Box(Modifier.snowy()) { MiniPlayer() } }
             NavBar(false)
         }
     }
-    AnimatedVisibility(Ui.player, enter = slideInVertically { it } + fadeIn(), exit = slideOutVertically { it } + fadeOut()) { Backdrop { PlayerScreen() } }
+    AnimatedVisibility(Ui.player, enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = 380f)) { it } + fadeIn(), exit = slideOutVertically(tween(240)) { it } + fadeOut(tween(200))) {
+        // the player covers the screen whole: nothing shows through, and a touch on an empty place stays here;
+        // a swipe down puts it away
+        var pull by remember { mutableStateOf(0f) }
+        Backdrop(Modifier.pointerInput(Unit) { detectTapGestures { } }.pointerInput(Unit) {
+            detectVerticalDragGestures(onDragStart = { pull = 0f }, onDragEnd = { if (pull > 140.dp.toPx()) { Ui.player = false; Ui.karaoke = false }; pull = 0f }) { _, dy -> pull += dy }
+        }) { androidx.compose.runtime.CompositionLocalProvider(LocalSnowLayer provides 1) { PlayerScreen() } }
+    }
     Ui.menu?.let { TrackMenu(it) }
-}
-
-@Composable
-private fun NavBar(rail: Boolean) {
-    val p = pal
-    val online by PcLink.online.collectAsState()
-    val items = listOf(Icons.Rounded.LibraryMusic to "tab.home", Icons.Rounded.Search to "tab.search", Icons.Rounded.Computer to "tab.pc", Icons.Rounded.Settings to "tab.settings")
-    @Composable
-    fun Item(i: Int, m: Modifier) {
-        val (ic, key) = items[i]
-        val on = Ui.tab == i
-        Column(m.clickable { Ui.tab = i; if (i != 0) { Ui.openList = null; Ui.openFolder = null } }.padding(vertical = 6.dp, horizontal = if (rail) 10.dp else 0.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box {
-                Icon(ic, null, Modifier.size(24.dp), tint = if (on) p.a else p.dim)
-                if (i == 2 && online) Box(Modifier.size(8.dp).align(Alignment.TopEnd).clip(androidx.compose.foundation.shape.CircleShape).background(p.play))
-            }
-            T(S(key), color = if (on) p.a else p.dim, size = 11.sp, bold = on, upper = true)
-        }
-    }
-    if (rail) Column(Modifier.fillMaxHeight().width(92.dp).background(lerp(p.bg, p.deep, 0.35f))) { items.indices.forEach { Item(it, Modifier.weight(1f).fillMaxWidth()) } }
-    else Row(Modifier.fillMaxWidth().background(lerp(p.bg, p.deep, 0.35f)).padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) { items.indices.forEach { Item(it, Modifier.weight(1f)) } }
-}
-
-@Composable
-fun MiniPlayer() {
-    val p = pal
-    val st by Player.state.collectAsState()
-    val t = st.track ?: return
-    val tick = frameTime()
-    val frac = remember(tick) { if (Player.duration > 0) (Player.position / Player.duration).toFloat().coerceIn(0f, 1f) else 0f }
-    Column(Modifier.fillMaxWidth().background(lerp(p.bg, p.deep, 0.75f)).clickable { Ui.player = true }) {
-        LinearProgressIndicator(progress = { frac }, Modifier.fillMaxWidth().height(2.dp), color = p.a, trackColor = Color.Transparent, drawStopIndicator = {})
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Thumb(t.cover, 42.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                T(t.title, size = 14.sp, bold = true)
-                T(t.artist.ifBlank { st.name }, color = p.dim, size = 12.sp)
-            }
-            IconBtn(if (st.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, onClick = { Player.toggle() })
-            IconBtn(Icons.Rounded.SkipNext, onClick = { Player.next() })
-        }
-    }
 }

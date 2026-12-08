@@ -64,6 +64,8 @@ object Sources {
         }
     }
 
+    suspend fun <T> withIo(block: suspend () -> T): T = withContext(Dispatchers.IO) { block() }
+
     data class Stream(val url: String, val ext: String, val bitrate: Int, val hls: Boolean = false, val at: Long = System.currentTimeMillis())
 
     private val streams = ConcurrentHashMap<String, Stream>()
@@ -75,7 +77,61 @@ object Sources {
         url = i.url.orEmpty(),
         cover = i.thumbnails.maxByOrNull { it.width }?.url.orEmpty(),
         source = src,
+        // the uploader's page: a UC… id on YouTube (the artist page), a link on SoundCloud
+        artistId = i.uploaderUrl.orEmpty().let { u -> chanRe.find(u)?.groupValues?.get(1) ?: if (src == "sc") u else "" },
     )
+
+    private val chanRe = Regex("/channel/(UC[A-Za-z0-9_-]+)")
+
+    private fun pic(l: List<org.schabi.newpipe.extractor.Image>) = l.maxByOrNull { it.width }?.url.orEmpty()
+
+    /** Any search or page row: a track, a playlist / album, a channel (artist). */
+    private fun row(i: org.schabi.newpipe.extractor.InfoItem, src: String): Track? = when (i) {
+        is StreamInfoItem -> item(i, src)
+        is org.schabi.newpipe.extractor.playlist.PlaylistInfoItem -> Track(title = i.name.orEmpty(), artist = i.uploaderName.orEmpty(), url = i.url.orEmpty(), cover = pic(i.thumbnails),
+            source = src, kind = "playlist", info = if (i.streamCount > 0) i.streamCount.toString() + " ♪" else "")
+        is org.schabi.newpipe.extractor.channel.ChannelInfoItem -> Track(title = i.name.orEmpty().removeSuffix(" - Topic"), url = i.url.orEmpty(), cover = pic(i.thumbnails), source = src, kind = "artist")
+        else -> null
+    }
+
+    /** kind: tracks | playlists | artists — for plain YouTube and SoundCloud (YouTube Music has its own search). */
+    suspend fun searchKind(src: String, q: String, kind: String): List<Track> = withContext(Dispatchers.IO) {
+        if (kind == "tracks") return@withContext search(src, q)
+        init()
+        val sc = src == "sc"
+        val svc = if (sc) ServiceList.SoundCloud else ServiceList.YouTube
+        val filter = when (kind) {
+            "playlists" -> if (sc) "playlists" else YoutubeSearchQueryHandlerFactory.PLAYLISTS
+            else -> if (sc) "users" else YoutubeSearchQueryHandlerFactory.CHANNELS
+        }
+        val ex = svc.getSearchExtractor(q, listOf(filter), "")
+        ex.fetchPage()
+        ex.initialPage.items.mapNotNull { row(it, if (sc) "sc" else "yt") }.filter { it.url.isNotEmpty() }
+    }
+
+    /** A channel / SoundCloud user as an artist page: its tracks, albums and playlists under section rows. */
+    suspend fun channel(url: String): Ytm.Page = withContext(Dispatchers.IO) {
+        init()
+        val svc = NewPipe.getServiceByUrl(url)
+        val tag = if (svc == ServiceList.SoundCloud) "sc" else "yt"
+        val info = org.schabi.newpipe.extractor.channel.ChannelInfo.getInfo(svc, url)
+        val rows = ArrayList<Track>()
+        for (tab in info.tabs) {
+            val name = tab.contentFilters.firstOrNull() ?: continue
+            if (name !in setOf("tracks", "videos", "albums", "playlists")) continue
+            val list = runCatching { org.schabi.newpipe.extractor.channel.tabs.ChannelTabInfo.getInfo(svc, tab).relatedItems.mapNotNull { row(it, tag) } }.getOrDefault(emptyList())
+                .filter { it.url.isNotEmpty() }.take(80).map { if (it.artist.isEmpty() && it.kind != "artist") it.copy(artist = info.name.orEmpty()) else it }
+            if (list.isNotEmpty()) { rows += Track(kind = "head", title = "sec." + (if (name == "videos" || name == "tracks") "songs" else name)); rows += list }
+        }
+        if (rows.isEmpty()) throw IllegalStateException("empty page")
+        Ytm.Page(info.name.orEmpty().removeSuffix(" - Topic"), "", pic(info.avatars), if (info.subscriberCount > 0) "%,d".format(info.subscriberCount) else "", rows)
+    }
+
+    private fun byQuality(l: List<org.schabi.newpipe.extractor.stream.AudioStream>, forFile: Boolean): org.schabi.newpipe.extractor.stream.AudioStream? = when (if (forFile) "high" else com.mrsnowman.blankcloud.data.Store.s.quality) {
+        "low" -> l.minByOrNull { if (it.averageBitrate > 0) it.averageBitrate else Int.MAX_VALUE }
+        "medium" -> l.filter { it.averageBitrate in 1..165 }.maxByOrNull { it.averageBitrate } ?: l.minByOrNull { if (it.averageBitrate > 0) it.averageBitrate else Int.MAX_VALUE }
+        else -> l.maxByOrNull { it.averageBitrate }
+    }
 
     /** src: ytm (songs of YouTube Music) | yt | sc */
     suspend fun search(src: String, q: String): List<Track> = withContext(Dispatchers.IO) {
@@ -107,7 +163,7 @@ object Sources {
 
     /** Direct audio link of the best quality. Cached for a while: the links live a few hours. */
     suspend fun stream(t: Track, fresh: Boolean = false, hls: Boolean = false, forFile: Boolean = false): Stream = withContext(Dispatchers.IO) {
-        val ck = t.key + (if (hls) "|hls" else "") + (if (forFile) "|file" else "")
+        val ck = t.key + (if (hls) "|hls" else "") + (if (forFile) "|file" else "|" + com.mrsnowman.blankcloud.data.Store.s.quality)
         if (!fresh) streams[ck]?.let { if (System.currentTimeMillis() - it.at < 90 * 60_000) return@withContext it }
         init()
         val info = StreamInfo.getInfo(pageUrl(t))
@@ -118,8 +174,8 @@ object Sources {
         // a file wants one piece, or MP3 segments that can simply be joined
         val best = when {
             forFile -> prog.maxByOrNull { it.averageBitrate } ?: segs.filter { it.format?.suffix == "mp3" }.maxByOrNull { it.averageBitrate } ?: segs.maxByOrNull { it.averageBitrate }
-            hls -> segs.maxByOrNull { it.averageBitrate } ?: prog.maxByOrNull { it.averageBitrate }
-            else -> prog.maxByOrNull { it.averageBitrate } ?: segs.maxByOrNull { it.averageBitrate }
+            hls -> byQuality(segs, false) ?: byQuality(prog, false)
+            else -> byQuality(prog, false) ?: byQuality(segs, false)
         } ?: audio.maxByOrNull { it.averageBitrate }
         val s = if (best != null) Stream(best.content, best.format?.suffix ?: "m4a", best.averageBitrate, best.deliveryMethod == DeliveryMethod.HLS)
         else {

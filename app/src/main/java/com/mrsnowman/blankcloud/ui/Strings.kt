@@ -66,6 +66,11 @@ private val strings: Map<String, List<String>> = mapOf(
     // library
     "lib.playlists" to t("Плейлисты", "Плейлисти", "Playlists"),
     "lib.new" to t("Новый плейлист", "Новий плейлист", "New playlist"),
+    "lib.newShort" to t("Новый плейлист", "Новий плейлист", "New playlist"),
+    "lib.importShort" to t("Импорт по ссылке", "Імпорт за посиланням", "Import by link"),
+    "lib.fromPcShort" to t("Плейлисты с ПК", "Плейлисти з ПК", "Playlists from PC"),
+    "lib.noLists" to t("Своих плейлистов пока нет. Создай новый или импортируй по ссылке.", "Власних плейлистів поки немає. Створи новий або імпортуй за посиланням.", "No playlists of your own yet. Create one or import it by a link."),
+    "pick.title" to t("Акцентный цвет", "Акцентний колір", "Accent color"),
     "lib.import" to t("Импорт по ссылке", "Імпорт за посиланням", "Import by link"),
     "lib.importHint" to t("Ссылка на плейлист, альбом или канал YouTube / SoundCloud", "Посилання на плейлист, альбом чи канал YouTube / SoundCloud", "Link to a YouTube / SoundCloud playlist, album or channel"),
     "lib.fromPc" to t("Забрать плейлисты с ПК", "Забрати плейлисти з ПК", "Take playlists from the PC"),
@@ -138,9 +143,9 @@ private val strings: Map<String, List<String>> = mapOf(
     "pc.none" to t("Компьютер не подключён", "Комп'ютер не підключено", "No computer connected"),
     "pc.noneText" to t("Открой BlankCloud на ПК → Настройки (Z) → «Привязать телефон» и отсканируй код.", "Відкрий BlankCloud на ПК → Налаштування (Z) → «Прив'язати телефон» і відскануй код.", "Open BlankCloud on the PC → Settings (Z) → \"Link phone\" and scan the code."),
     "pc.how" to t(
-        "Как подключить\n1. На ПК открой BlankCloud → Настройки (Z) → «Привязать телефон».\n2. Здесь нажми «Подключить ПК» и наведи камеру на QR-код (или введи код, который написан под ним).\n3. Телефон и ПК должны быть в одной сети Wi-Fi.",
-        "Як підключити\n1. На ПК відкрий BlankCloud → Налаштування (Z) → «Прив'язати телефон».\n2. Тут натисни «Підключити ПК» і наведи камеру на QR-код (або введи код, який написано під ним).\n3. Телефон і ПК мають бути в одній мережі Wi-Fi.",
-        "How to connect\n1. On the PC open BlankCloud → Settings (Z) → \"Link phone\".\n2. Here tap \"Connect PC\" and point the camera at the QR code (or type the code written under it).\n3. The phone and the PC must be on the same Wi-Fi."),
+        "1. На ПК открой BlankCloud → Настройки (Z) → «Привязать телефон».\n2. Здесь нажми «Подключить ПК» и наведи камеру на QR-код (или введи код, который написан под ним).\n3. Телефон и ПК должны быть в одной сети Wi-Fi.",
+        "1. На ПК відкрий BlankCloud → Налаштування (Z) → «Прив'язати телефон».\n2. Тут натисни «Підключити ПК» і наведи камеру на QR-код (або введи код, який написано під ним).\n3. Телефон і ПК мають бути в одній мережі Wi-Fi.",
+        "1. On the PC open BlankCloud → Settings (Z) → \"Link phone\".\n2. Here tap \"Connect PC\" and point the camera at the QR code (or type the code written under it).\n3. The phone and the PC must be on the same Wi-Fi."),
     "pc.fw" to t(
         "Не подключается? Файрвол на ПК закрывает порт 47823.\nLinux (ufw): sudo ufw allow 47823\nLinux (firewalld): sudo firewall-cmd --add-port=47823/tcp --add-port=47823/udp --permanent && sudo firewall-cmd --reload\nWindows: в окне брандмауэра разреши BlankCloud доступ к частным сетям.",
         "Не підключається? Файрвол на ПК закриває порт 47823.\nLinux (ufw): sudo ufw allow 47823\nLinux (firewalld): sudo firewall-cmd --add-port=47823/tcp --add-port=47823/udp --permanent && sudo firewall-cmd --reload\nWindows: у вікні брандмауера дозволь BlankCloud доступ до приватних мереж.",
@@ -165,15 +170,71 @@ private val strings: Map<String, List<String>> = mapOf(
     "pc.took" to t("Продолжаю с компьютера: %s", "Продовжую з комп'ютера: %s", "Continuing from the computer: %s"),
     "pc.waiting" to t("Ищу компьютер в сети…", "Шукаю комп'ютер у мережі…", "Looking for the computer…"),
     "pc.volume" to t("Громкость", "Гучність", "Volume"),
+    // kinds of rows and pages
+    "kind.all" to t("Всё", "Усе", "All"),
+    "kind.songs" to t("Треки", "Треки", "Tracks"),
+    "kind.albums" to t("Альбомы", "Альбоми", "Albums"),
+    "kind.playlists" to t("Плейлисты", "Плейлисти", "Playlists"),
+    "kind.artists" to t("Артисты", "Артисти", "Artists"),
+    "kind.artist" to t("Артист", "Артист", "Artist"),
+    "kind.album" to t("Альбом", "Альбом", "Album"),
+    "kind.playlist" to t("Плейлист", "Плейлист", "Playlist"),
+    "sec.songs" to t("Популярное", "Популярне", "Top songs"),
+    "sec.albums" to t("Альбомы", "Альбоми", "Albums"),
+    "sec.singles" to t("Синглы и EP", "Сингли та EP", "Singles & EPs"),
+    "sec.playlists" to t("Плейлисты", "Плейлисти", "Playlists"),
+    "sec.featured" to t("Участвует в", "Бере участь у", "Featured on"),
+    "sec.similar" to t("Похожие артисты", "Схожі артисти", "Similar artists"),
+    "sec.allSongs" to t("Все треки", "Усі треки", "All songs"),
+    "b.subs" to t("Слушателей: %s", "Слухачів: %s", "Listeners: %s"),
+    "b.noArtist" to t("У этого трека не указан артист", "У цього треку не вказано артиста", "This track has no artist"),
+    "b.save" to t("Сохранить в мои плейлисты", "Зберегти до моїх плейлистів", "Save to my playlists"),
+    "b.saved" to t("Сохранено: %s", "Збережено: %s", "Saved: %s"),
+    "m.artist" to t("Страница артиста", "Сторінка артиста", "Artist page"),
+    // a whole playlist
+    "pl.send" to t("Отправить на ПК", "Надіслати на ПК", "Send to the PC"),
+    "pl.rename" to t("Переименовать", "Перейменувати", "Rename"),
+    "pl.delete" to t("Удалить плейлист", "Видалити плейлист", "Delete the playlist"),
+    "pl.sent" to t("«%s» отправлен на %s", "«%s» надіслано на %s", "\"%s\" sent to %s"),
+    "pl.sendOff" to t("ПК не на связи: открой на нём BlankCloud", "ПК не на зв'язку: відкрий на ньому BlankCloud", "The PC is offline: open BlankCloud on it"),
+    "pl.sendFail" to t("ПК не принял плейлист. Обнови BlankCloud на ПК до 2.13", "ПК не прийняв плейлист. Онови BlankCloud на ПК до 2.13", "The PC did not take the playlist. Update BlankCloud on the PC to 2.13"),
     // settings
-    "set.look" to t("ВНЕШНИЙ ВИД", "ЗОВНІШНІЙ ВИГЛЯД", "LOOK"),
+    "set.sound" to t("Звук", "Звук", "Sound"),
+    "set.look" to t("Интерфейс", "Інтерфейс", "Interface"),
+    "set.link" to t("Подключение", "Підключення", "Connection"),
+    "set.quality" to t("Качество со стриминговых сервисов", "Якість зі стримінгових сервісів", "Streaming quality"),
+    "q.high" to t("Высокое", "Висока", "High"),
+    "q.medium" to t("Среднее", "Середня", "Medium"),
+    "q.low" to t("Экономное", "Економна", "Data saver"),
+    "q.high.note" to t("лучшее, что отдаёт сервис (до 256 kbps)", "найкраще, що віддає сервіс (до 256 kbps)", "the best the service gives (up to 256 kbps)"),
+    "q.medium.note" to t("около 128 kbps", "близько 128 kbps", "about 128 kbps"),
+    "q.low.note" to t("около 50–70 kbps, для слабой сети", "близько 50–70 kbps, для слабкої мережі", "about 50–70 kbps, for a weak network"),
+    "set.qualityNote" to t("Скачивание всегда идёт в лучшем качестве. Свои файлы играют как есть.", "Завантаження завжди йде в найкращій якості. Свої файли грають як є.", "Downloads are always in the best quality. Your own files play as they are."),
+    "set.boost" to t("Усиление громкости", "Підсилення гучності", "Volume boost"),
+    "set.boostNote" to t("Постоянная прибавка поверх громкости телефона, до 200 % — как на ПК. Выше 100 % звук может искажаться.", "Постійна надбавка поверх гучності телефону, до 200 % — як на ПК. Вище 100 % звук може спотворюватися.", "A permanent gain on top of the phone's volume, up to 200 % — like on the PC. Above 100 % the sound may distort."),
+    "set.viz" to t("Визуализатор", "Візуалізатор", "Visualizer"),
+    "viz.bars" to t("Полоски", "Смужки", "Bars"),
+    "viz.mirror" to t("Зеркало", "Дзеркало", "Mirror"),
+    "viz.wave" to t("Волна", "Хвиля", "Wave"),
+    "viz.dots" to t("Точки", "Точки", "Dots"),
+    "viz.orb" to t("Пульсар", "Пульсар", "Pulsar"),
+    "viz.off" to t("Выкл", "Вимк", "Off"),
+    "set.vizNote" to t("Включи музыку — визуализатор идёт от самого звука", "Увімкни музику — візуалізатор іде від самого звуку", "Play something — the visualizer follows the sound itself"),
+    "set.live" to t("Живая обложка", "Жива обкладинка", "Live cover"),
+    "set.liveNote" to t("Обложка прыгает под бит", "Обкладинка стрибає під біт", "The cover jumps to the beat"),
+    "th.adapted" to t("адаптивная", "адаптивна", "adaptive"),
+    "th.custom" to t("своя", "своя", "custom"),
+    "th.adaptedNote" to t("Цвета берутся с обложки трека, который играет", "Кольори беруться з обкладинки треку, який грає", "The colors come from the cover of the playing track"),
+    "set.session" to t("Сессия", "Сесія", "Session"),
+    "set.reconnect" to t("Переподключиться", "Перепідключитися", "Reconnect"),
+    "set.help" to t("Как подключить", "Як підключити", "How to connect"),
+    "pc.forgetAsk" to t("Забыть «%s»?", "Забути «%s»?", "Forget \"%s\"?"),
     "set.style" to t("Стиль интерфейса", "Стиль інтерфейсу", "Interface style"),
     "set.theme" to t("Тема", "Тема", "Theme"),
-    "set.accent" to t("Акцентный цвет (custom)", "Акцентний колір (custom)", "Accent color (custom)"),
+    "set.accent" to t("Свой акцентный цвет", "Свій акцентний колір", "Your accent color"),
     "set.lang" to t("Язык", "Мова", "Language"),
-    "set.sound" to t("ЗВУК", "ЗВУК", "SOUND"),
     "set.pcNote" to t("В режиме пульта тема и стиль берутся с компьютера", "У режимі пульта тема й стиль беруться з комп'ютера", "In remote mode the theme and the style come from the computer"),
-    "set.keys" to t("КЛЮЧИ", "КЛЮЧІ", "KEYS"),
+    "set.keys" to t("Ключи API", "Ключі API", "API keys"),
     "set.yt" to t("YouTube API key", "YouTube API key", "YouTube API key"),
     "set.sc" to t("SoundCloud client id", "SoundCloud client id", "SoundCloud client id"),
     "set.keysNote" to t("Не обязательны: поиск и воспроизведение работают и без них. Подтягиваются с ПК при подключении.", "Не обов'язкові: пошук і відтворення працюють і без них. Підтягуються з ПК під час підключення.", "Optional: search and playback work without them. They come from the PC when you connect."),
@@ -182,3 +243,20 @@ private val strings: Map<String, List<String>> = mapOf(
     "set.set" to t("задан", "задано", "set"),
     "set.unset" to t("не задан", "не задано", "not set"),
 )
+
+
+/** How long a list plays: "47 мин", "1 ч 14 мин" ("" when no track knows its length). */
+fun durText(tracks: List<com.mrsnowman.blankcloud.data.Track>): String {
+    val sec = tracks.filter { it.kind.isEmpty() }.sumOf { it.duration }
+    if (sec <= 0) return ""
+    val h = sec / 3600
+    val m = (sec % 3600 + 30) / 60
+    val (hh, mm) = when (Lang.index) { 0 -> "ч" to "мин"; 1 -> "год" to "хв"; else -> "h" to "min" }
+    return if (h > 0) "$h $hh ${m.coerceAtMost(59)} $mm" else "${m.coerceAtLeast(1)} $mm"
+}
+
+/** "13 треков · 1 ч 14 мин": what stands under the name of every playlist and album. */
+fun listInfo(tracks: List<com.mrsnowman.blankcloud.data.Track>): String {
+    val n = tracks.count { it.kind.isEmpty() }
+    return listOf(S("tracks", n), durText(tracks)).filter { it.isNotEmpty() }.joinToString(" · ")
+}

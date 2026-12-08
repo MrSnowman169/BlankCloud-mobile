@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.crossfade
 import com.mrsnowman.blankcloud.data.Track
 import com.mrsnowman.blankcloud.net.Sources
 import kotlin.math.PI
@@ -89,11 +90,11 @@ fun rememberSpin(playing: Boolean, secPerTurn: Float = 8f): Float {
 }
 
 @Composable
-private fun Art(url: String, modifier: Modifier) {
+fun Art(url: String, modifier: Modifier) {
     val p = pal
     Box(modifier.background(Brush.linearGradient(listOf(p.c, p.deep))), contentAlignment = Alignment.Center) {
         Icon(Icons.Rounded.MusicNote, null, Modifier.fillMaxSize(0.4f), tint = p.text.copy(alpha = 0.35f))
-        if (url.isNotEmpty()) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (url.isNotEmpty()) AsyncImage(coil3.request.ImageRequest.Builder(androidx.compose.ui.platform.LocalContext.current).data(url).crossfade(350).build(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
 
@@ -103,7 +104,18 @@ private fun Art(url: String, modifier: Modifier) {
  * [progress] 0…1 moves the tape / the moon.
  */
 @Composable
-fun CoverArt(url: String, playing: Boolean, modifier: Modifier = Modifier, progress: Float = 0f, onClick: (() -> Unit)? = null) {
+fun CoverArt(url: String, playing: Boolean, modifier: Modifier = Modifier, progress: Float = 0f, onClick: (() -> Unit)? = null, lv: Levels? = null, live: Boolean = false, orb: Boolean = false) {
+    if (lv == null || (!live && !orb)) { CoverCore(url, playing, modifier, progress, onClick); return }
+    val p = pal
+    // the live cover jumps with the beat; the pulsar is a ring of the spectrum around it
+    Box(modifier.aspectRatio(if (sty == Style.Retro) 1.58f else 1f), contentAlignment = Alignment.Center) {
+        if (orb) Canvas(Modifier.fillMaxSize()) { lv.tick; drawOrb(lv, p, size.minDimension / 2 * 0.70f) }
+        CoverCore(url, playing, Modifier.fillMaxSize(if (orb) 0.68f else 1f).graphicsLayer { val k = if (live) 1f + 0.075f * lv.beat else 1f; scaleX = k; scaleY = k }, progress, onClick)
+    }
+}
+
+@Composable
+private fun CoverCore(url: String, playing: Boolean, modifier: Modifier = Modifier, progress: Float = 0f, onClick: (() -> Unit)? = null) {
     val p = pal
     val s = sty
     val click = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
@@ -226,9 +238,9 @@ fun CoverArt(url: String, playing: Boolean, modifier: Modifier = Modifier, progr
 
 /** Small square cover for lists and the mini player. */
 @Composable
-fun Thumb(url: String, size: Dp = 46.dp) {
+fun Thumb(url: String, size: Dp = 46.dp, round: Boolean = false) {
     val s = sty
-    val shape = when (s) { Style.Zen, Style.Cosmos -> CircleShape; Style.Cyber -> CutCornerShape(topEnd = 8.dp, bottomStart = 8.dp); Style.Retro -> RoundedCornerShape(0.dp); else -> RoundedCornerShape(6.dp) }
+    val shape = if (round) CircleShape else when (s) { Style.Zen, Style.Cosmos -> CircleShape; Style.Cyber -> CutCornerShape(topEnd = 8.dp, bottomStart = 8.dp); Style.Retro -> RoundedCornerShape(0.dp); else -> RoundedCornerShape(6.dp) }
     Art(url, Modifier.size(size).clip(shape))
 }
 
@@ -276,45 +288,6 @@ fun SeekBar(pos: Double, dur: Double, modifier: Modifier = Modifier, onSeek: (Do
     }
 }
 
-/** Bars that dance while music plays (decorative: driven by time, not by the signal). */
-@Composable
-fun Visualizer(playing: Boolean, modifier: Modifier = Modifier, bars: Int = 24) {
-    val p = pal
-    val t = if (playing) frameTime() else 0f
-    Canvas(modifier) {
-        val gap = 3.dp.toPx(); val w = (size.width - gap * (bars - 1)) / bars
-        for (k in 0 until bars) {
-            val v = if (playing) (0.25f + 0.75f * ((sin(t * (2.1f + k % 5 * 0.7f) + k * 1.3f) + sin(t * 3.7f + k * 0.4f)) / 4f + 0.5f)).coerceIn(0.06f, 1f) else 0.08f
-            val h = size.height * v
-            drawRect(lerp(p.a, p.b, k / bars.toFloat()).copy(alpha = 0.85f), Offset(k * (w + gap), size.height - h), Size(w, h))
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-fun TrackRow(t: Track, index: Int = -1, current: Boolean = false, sub: String? = null, trailing: String? = null, onMore: (() -> Unit)? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
-    val p = pal
-    val s = sty
-    Row(
-        Modifier.fillMaxWidth().then(if (current && s != Style.Zen) Modifier.background(p.a.copy(alpha = 0.10f)) else Modifier)
-            .combinedClickable(onClick = onClick, onLongClick = onLong ?: onMore).padding(horizontal = 14.dp, vertical = if (s == Style.Zen) 11.dp else 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (s == Style.Cyber && index >= 0) { T("%04X".format(0x400 + index * 16), color = if (current) cyberYellow else p.dim, size = 11.sp); Spacer(Modifier.width(8.dp)) }
-        if (s == Style.Retro && index >= 0) { T("%02d".format(index + 1), color = p.dim, size = 13.sp); Spacer(Modifier.width(8.dp)) }
-        if (s != Style.Zen || t.cover.isNotEmpty()) { Thumb(t.cover, if (s == Style.Zen) 38.dp else 46.dp); Spacer(Modifier.width(12.dp)) }
-        Column(Modifier.weight(1f)) {
-            T(t.title, color = if (current) p.play else p.text, bold = current, size = 15.sp)
-            T(sub ?: t.artist, color = p.dim, size = 12.sp)
-        }
-        val tag = when (t.source) { "yt" -> "YT" to Color(0xFFE8667A); "sc" -> "SC" to Color(0xFFF0A060); "sp" -> "SP" to Color(0xFF5FD38A); else -> null }
-        if (tag != null && s != Style.Zen) { T(tag.first, color = tag.second, size = 11.sp, bold = true); Spacer(Modifier.width(8.dp)) }
-        T(trailing ?: if (t.duration > 0) fmtDur(t.duration.toDouble()) else "", color = if (current) p.play else p.dim, size = 12.sp)
-        if (onMore != null) IconBtn(Icons.Rounded.MoreVert, size = 36.dp, tint = p.dim, onClick = onMore)
-    }
-}
-
 /** prev · play · next with optional side buttons, sized for a thumb. */
 @Composable
 fun Transport(
@@ -345,48 +318,3 @@ fun ModeRow(liked: Boolean, wave: Boolean, shuffle: Boolean, repeat: Int, modifi
     }
 }
 
-/**
- * Karaoke, the same idea as on the desktop: the line being sung is large and bright in the
- * middle, the others fade with distance. [pos] is asked every frame.
- */
-@Composable
-fun LyricsView(lyr: Sources.Lyrics?, state: String, pos: () -> Double, dur: Double, sizeStep: Int, modifier: Modifier = Modifier) {
-    val p = pal
-    if (lyr == null || lyr.lines.isEmpty()) {
-        Box(modifier, contentAlignment = Alignment.Center) { T(S(if (state == "loading") "k.search" else "k.none"), color = p.dim, size = 16.sp) }
-        return
-    }
-    val t = frameTime() // re-reads the position every frame
-    val now = remember(t) { pos() }
-    val cur = if (lyr.synced) lyr.lines.indexOfLast { it.at <= now + 0.15 } else if (dur > 0) ((now / dur) * lyr.lines.size).toInt().coerceIn(0, lyr.lines.size - 1) else 0
-    val list = rememberLazyListState()
-    BoxWithConstraints(modifier) {
-        val half = with(androidx.compose.ui.platform.LocalDensity.current) { (maxHeight / 2).roundToPx() }
-        LaunchedEffect(cur, half) { if (cur >= 0) list.animateScrollToItem(cur, -half + half / 5) }
-        val big = (14 + sizeStep * 5).sp
-        LazyColumn(Modifier.fillMaxSize(), state = list, horizontalAlignment = Alignment.CenterHorizontally,
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = maxHeight / 2)) {
-            itemsIndexed(lyr.lines) { i, l ->
-                val d = kotlin.math.abs(i - cur)
-                val isCur = i == cur
-                // how much of the line is sung: by the time to the next line
-                val fill = if (isCur && lyr.synced) {
-                    val end = lyr.lines.getOrNull(i + 1)?.at ?: (l.at + 4)
-                    ((now - l.at) / (end - l.at).coerceAtLeast(0.3)).toFloat().coerceIn(0f, 1f)
-                } else 0f
-                Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = if (isCur) 12.dp else 6.dp).alpha(if (isCur) 1f else (0.62f - d * 0.11f).coerceAtLeast(0.14f)), contentAlignment = Alignment.Center) {
-                    if (isCur) {
-                        androidx.compose.material3.Text(
-                            if (sty.upper) l.text.uppercase() else l.text,
-                            style = androidx.compose.ui.text.TextStyle(
-                                brush = Brush.horizontalGradient(0f to p.b, fill.coerceAtLeast(0.001f) to p.a, (fill + 0.02f).coerceAtMost(1f) to p.text, 1f to p.text),
-                                fontSize = big, fontFamily = sty.font, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = big * 1.25f,
-                            ),
-                        )
-                    } else T(l.text, color = if (i < cur) p.dim else p.text, size = (13 + sizeStep).sp, lines = 3, align = TextAlign.Center)
-                }
-            }
-        }
-        if (!lyr.synced) T(S("k.plain"), Modifier.align(Alignment.TopCenter).padding(4.dp), color = p.dim, size = 11.sp)
-    }
-}

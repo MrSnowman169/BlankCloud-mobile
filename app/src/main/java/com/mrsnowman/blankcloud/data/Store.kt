@@ -83,6 +83,8 @@ object Store {
         setLibrary(Library(if (i > 0) ps.toMutableList().also { it[i] = p } else ps + p))
     }
 
+    fun renameList(i: Int, name: String) { if (i > 0 && name.isNotBlank()) editList(i) { it.copy(name = name.trim()) } }
+
     fun removeList(i: Int) {
         if (i <= 0) return
         setLibrary(Library(_library.value.playlists.filterIndexed { k, _ -> k != i }))

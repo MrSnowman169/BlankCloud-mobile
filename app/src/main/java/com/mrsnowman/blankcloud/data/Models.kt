@@ -15,7 +15,8 @@ data class Track(
     @SerialName("c") val cover: String = "",
     @SerialName("s") val source: String = "",        // yt | sc | sp | local
     @SerialName("ai") val artistId: String = "",
-    @SerialName("k") val kind: String = "",
+    @SerialName("k") val kind: String = "",          // "" track · artist · album · playlist (rows that open a page) · head (section title)
+    @SerialName("i") val info: String = "",          // extra text of such rows: year, "EP · 2025", followers
 ) {
     val key: String get() = "$url|$query|$title"
     val isLocal: Boolean get() = source == "local"
@@ -65,6 +66,11 @@ data class Settings(
     val shuffle: Boolean = false,
     val repeat: Int = 0,                    // 0 off · 1 all · 2 one · 3 then similar
     val lastHandoff: Long = 0,
+    val quality: String = "high",           // streams: high | medium | low
+    val boost: Int = 100,                   // permanent volume, 100…200 %
+    val viz: String = "bars",               // bars | mirror | wave | dots | orb | off
+    val liveCover: Boolean = false,         // the cover jumps to the beat
+    val snow: Boolean = false,
 )
 
 val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true; explicitNulls = false }

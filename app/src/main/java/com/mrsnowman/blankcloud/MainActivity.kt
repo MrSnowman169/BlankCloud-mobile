@@ -42,6 +42,10 @@ class MainActivity : ComponentActivity() {
         if (i.hasExtra("bc_local")) Store.update { it.copy(localMode = i.getBooleanExtra("bc_local", false)) }
         if (i.hasExtra("bc_tab")) Ui.tab = i.getIntExtra("bc_tab", 0)
         if (i.hasExtra("bc_player")) Ui.player = i.getBooleanExtra("bc_player", true)
+        i.getStringExtra("bc_page")?.let { Ui.setPage = it }
+        i.getStringExtra("bc_viz")?.let { v -> Store.update { it.copy(viz = v) } }
+        if (i.hasExtra("bc_live")) Store.update { it.copy(liveCover = i.getBooleanExtra("bc_live", false)) }
+        if (i.hasExtra("bc_snow")) Store.update { it.copy(snow = i.getBooleanExtra("bc_snow", false)) }
         if (i.hasExtra("bc_karaoke")) Ui.karaoke = i.getBooleanExtra("bc_karaoke", true)
         i.getStringExtra("bc_code")?.let { code -> lifecycleScope.launch { if (pairWith(code)) { Store.update { it.copy(setupDone = true) }; Ui.tab = 2 } } }
     }

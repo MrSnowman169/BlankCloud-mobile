@@ -47,7 +47,9 @@ No ads, no account, no telemetry. Android 8.0 or newer.
 - Search in **YouTube Music**, **YouTube** and **SoundCloud**. No account and no keys are needed.
 - Playlists, **♥ Liked**, import of a playlist / album / channel **by link**.
 - **Wave**: endless similar music from any track. Shuffle; repeat: all / one / then similar.
-- **Karaoke**: synced lyrics line by line, four text sizes.
+- **Home**: a Liked card with a play button and playlists as a grid of covers; every playlist and album shows **how long it plays**.
+- **Artist pages, albums and playlists**, as on the desktop: the search has the tabs All / Tracks / Albums / Playlists / Artists, and a tap on the artist's name in the player opens their page. An album or a playlist is saved to the library with one button.
+- **Karaoke**: the line being sung stands exactly in the middle, large, and fills with color; a tap on a line jumps to it. Four text sizes.
 - **Download** any online track. It lands in the **Downloads** folder, and from there it can be moved to any other folder.
 
 <a name="files"></a>
@@ -64,14 +66,18 @@ The switch at the top of the Music tab turns the app into a local player.
 <a name="sound"></a>
 ### 🎚 Equalizer and background
 
-- Equalizer with presets — Flat, Bass, Vocal, Treble, Rock — a slider for every band and bass boost.
+- **Equalizer as a curve**: every band is a handle on one line; presets Flat, Bass, Vocal, Treble, Rock, and bass boost.
+- **Volume boost up to 200 %**, like on the desktop, and a choice of **streaming quality**: high, medium, data saver.
+- **Live visualizers**: bars, mirror, wave, dots, a pulsar around the cover. They follow the sound itself, on the beat. The **live cover** jumps to the beat.
 - Plays **in the background and with the screen off**. Controls in the notification, on the lock screen and on the headphones.
 
 <a name="look"></a>
 ### 🖼 Styles, themes, languages
 
-- The same five **interface styles** as on the desktop: Legacy, Retro, Cyberpunk, Zen, Cosmos.
-- The same **themes** — chrome, aqua, sunset, mono, neon — and a custom one from a single accent color.
+- Five **interface styles**, each a different app rather than a different color: Legacy (a vinyl record), Retro (text mode: F-keys, inverted rows, a cassette), Cyberpunk (a HUD with cut corners and hex addresses), Zen (paper, serifs, air), Cosmos (glass cards in space).
+- **Themes**: chrome, aqua, sunset, mono, neon, a custom one from a single accent color, and **adaptive** — the colors come from the cover of the playing track.
+- The **accent color** is picked on a palette inside the app: a field of shades, a rainbow of hues, R / G / B sliders.
+- Settings are three sections: **Sound**, **Interface**, **Connection**. The version is at the bottom; three taps on it turn an easter egg on, one more turns it off.
 - **Portrait and landscape**: the screen rearranges itself, the tabs move to a side rail.
 - Русский, Українська, English. The language is asked at the first start and changes in the settings.
 
@@ -89,7 +95,8 @@ The switch at the top of the Music tab turns the app into a local player.
 - **Continue on the phone.** Press `h` on the computer: the track moves to the phone with its position, queue, wave and repeat mode, and the computer pauses. If the phone is off or the app is closed, the track waits and starts when the app opens.
 - **Play on PC** in a track's menu sends it the other way.
 - **Keys and playlists come over by themselves.** The YouTube API key and the SoundCloud client id are copied when the phone connects; "Take playlists from the PC" copies the playlists.
-- A phone remembers **any number of computers**; a computer keeps one phone.
+- **A playlist to the PC.** Playlist menu → "Send to the PC" (needs BlankCloud 2.13 on the computer).
+- A phone remembers **any number of computers**; rename and switch them in **Settings → Connection**. A computer keeps one phone.
 
 <p align="center"><img src="docs/karaoke-landscape.jpg" alt="Karaoke station: the phone shows the lyrics of what the computer plays" width="900"><br><sub>Karaoke station: the phone shows the lyrics of what the computer plays</sub></p>
 

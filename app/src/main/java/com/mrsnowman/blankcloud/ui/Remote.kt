@@ -188,24 +188,14 @@ private fun UpNext(q: List<Track>, idx: Int) {
 @Composable
 private fun DevicesDialog(onDismiss: () -> Unit) {
     val p = pal
-    val set by Store.settings.collectAsState()
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
-        Column(Modifier.clip(sty.shape).background(lerp(p.bg, p.deep, 0.8f)).padding(vertical = 14.dp)) {
+        Column(Modifier.clip(sty.shape).background(lerp(p.bg, p.deep, 0.8f)).padding(vertical = 14.dp).verticalScroll(rememberScrollState())) {
             T(S("pc.title"), Modifier.padding(horizontal = 20.dp, vertical = 6.dp), color = p.a, size = 17.sp, bold = true, upper = true)
-            LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                itemsIndexed(set.devices) { _, d ->
-                    Row(Modifier.fillMaxWidth().clickable { PcLink.activate(d.id); onDismiss() }.padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Computer, null, Modifier.size(22.dp), tint = if (d.id == set.activeDevice) p.play else p.dim)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) { T(d.name, size = 16.sp, bold = d.id == set.activeDevice); T(d.hosts.firstOrNull().orEmpty(), color = p.dim, size = 12.sp) }
-                        T(S("pc.forget"), Modifier.clickable { PcLink.forget(d.id) }.padding(8.dp), color = p.dim, size = 13.sp)
-                    }
-                }
-            }
+            Column(Modifier.padding(horizontal = 20.dp)) { DeviceList(onPicked = onDismiss) }
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 BigButton(S("pc.add"), primary = true, icon = Icons.Rounded.QrCodeScanner) { onDismiss(); Ui.scanAsk++ }
                 CodeEntry()
-                ConnectHelp(Modifier.heightIn(max = 190.dp).verticalScroll(rememberScrollState()).padding(horizontal = 4.dp))
+                ConnectHelp(Modifier.padding(horizontal = 4.dp))
             }
         }
     }
@@ -227,10 +217,7 @@ private fun BrowseSheet(onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = lerp(p.bg, p.deep, 0.85f), contentColor = p.text) {
         Column(Modifier.fillMaxHeight(0.86f).navigationBarsPadding()) {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(S("lib.playlists") to Icons.Rounded.LibraryMusic, S("tab.search") to Icons.Rounded.Search).forEachIndexed { i, (name, _) ->
-                    T(name, Modifier.clip(sty.btnShape).background(if (tab == i) p.a else p.panel).clickable { tab = i; open = null }.padding(horizontal = 14.dp, vertical = 8.dp),
-                        color = if (tab == i) p.bg else p.dim, size = 14.sp, bold = tab == i, upper = true)
-                }
+                listOf(S("lib.playlists"), S("tab.search")).forEachIndexed { i, name -> Chip(name, tab == i) { tab = i; open = null } }
             }
             Spacer(Modifier.height(8.dp))
             if (tab == 0) {
@@ -241,7 +228,7 @@ private fun BrowseSheet(onDismiss: () -> Unit) {
                         Row(Modifier.fillMaxWidth().clickable { open = i }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(if (i == 0) Icons.Rounded.Favorite else Icons.AutoMirrored.Rounded.QueueMusic, null, Modifier.size(24.dp), tint = if (i == 0) p.play else p.b)
                             Spacer(Modifier.width(14.dp))
-                            Column { T(l.name, size = 16.sp); T(S("tracks", l.tracks.size), color = p.dim, size = 12.sp) }
+                            Column { T(l.name, size = 16.sp); T(listInfo(l.tracks), color = p.dim, size = 12.sp) }
                         }
                     }
                 } else {
