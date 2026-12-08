@@ -1,0 +1,266 @@
+package com.mrsnowman.blankcloud.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.mrsnowman.blankcloud.link.PcTheme
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.random.Random
+
+/** The same palette as a desktop theme: accent, second accent, deep accent, text, dim, deep, play. */
+data class Palette(
+    val name: String, val a: Color, val b: Color, val c: Color,
+    val text: Color, val dim: Color, val deep: Color, val play: Color,
+    val bg: Color = Color(0xFF0B0E14),
+) {
+    val panel: Color get() = lerp(bg, deep, 0.42f)
+    val line: Color get() = lerp(bg, c, 0.55f)
+    val grad: Brush get() = Brush.horizontalGradient(listOf(a, b))
+}
+
+fun lerp(x: Color, y: Color, t: Float) = androidx.compose.ui.graphics.lerp(x, y, t)
+
+fun hex(s: String, fallback: Color = Color.White): Color = runCatching {
+    val h = s.trim().removePrefix("#")
+    val v = (if (h.length == 3) h.map { "$it$it" }.joinToString("") else h).toLong(16)
+    Color(0xFF000000 or v)
+}.getOrDefault(fallback)
+
+private fun rgb(r: Int, g: Int, b: Int) = Color(r, g, b)
+
+val themes: List<Palette> = listOf(
+    Palette("chrome", rgb(143, 211, 255), rgb(198, 180, 255), rgb(111, 134, 166), hex("#DCE2EA"), hex("#6C7689"), hex("#2C3240"), hex("#A6F0C8")),
+    Palette("aqua", rgb(64, 196, 204), rgb(150, 226, 120), rgb(60, 120, 170), hex("#E6F3F5"), hex("#5F7F88"), hex("#22343A"), hex("#C8F0A0")),
+    Palette("sunset", rgb(255, 180, 140), rgb(255, 140, 180), rgb(170, 120, 200), hex("#F2E6E8"), hex("#8A7680"), hex("#3A2E35"), hex("#FFD98C")),
+    Palette("mono", rgb(225, 225, 225), rgb(160, 160, 160), rgb(95, 95, 95), hex("#E0E0E0"), hex("#7A7A7A"), hex("#333333"), hex("#FFFFFF")),
+    Palette("neon", rgb(0, 255, 240), rgb(255, 60, 220), rgb(60, 124, 255), hex("#C8D2E6"), hex("#5A6488"), hex("#2A2F55"), hex("#B4FF3C")),
+)
+
+private fun hsl(h: Float, s: Float, l: Float): Color = Color.hsl(((h % 360f) + 360f) % 360f, s.coerceIn(0f, 1f), l.coerceIn(0f, 1f))
+
+/** "custom" theme built from one accent color — the same recipe as on the desktop. */
+fun autoTheme(accent: String): Palette {
+    val c = hex(accent, Color(0xFF9F8CFF))
+    val mx = max(c.red, max(c.green, c.blue)); val mn = min(c.red, min(c.green, c.blue))
+    val l0 = (mx + mn) / 2
+    val d = mx - mn
+    val s0 = if (d == 0f) 0f else d / (1 - abs(2 * l0 - 1))
+    val h = when {
+        d == 0f -> 0f
+        mx == c.red -> 60 * (((c.green - c.blue) / d) % 6)
+        mx == c.green -> 60 * ((c.blue - c.red) / d + 2)
+        else -> 60 * ((c.red - c.green) / d + 4)
+    }
+    val s = max(0.35f, s0)
+    val l = min(0.8f, max(0.62f, l0))
+    return Palette("custom", hsl(h, s, l), hsl(h + 40, s * 0.9f, min(0.82f, l + 0.03f)), hsl(h - 20, s * 0.55f, 0.47f),
+        hsl(h, 0.18f, 0.9f), hsl(h, 0.14f, 0.52f), hsl(h, 0.22f, 0.2f), hsl(h + 150, 0.55f, 0.76f))
+}
+
+fun paletteOf(name: String, accent: String): Palette = themes.firstOrNull { it.name == name } ?: autoTheme(accent)
+
+fun paletteOf(t: PcTheme): Palette = Palette(t.name, hex(t.a), hex(t.b), hex(t.c), hex(t.text), hex(t.dim), hex(t.deep), hex(t.play))
+
+/** Interface style: the same five as on the desktop. A style is shapes, type, frames, backdrop and the cover's form. */
+enum class Style(val id: String, val title: String) {
+    Legacy("legacy", "Legacy"), Retro("retro", "Retro"), Cyber("cyber", "Cyberpunk"), Zen("zen", "Zen"), Cosmos("cosmos", "Cosmos");
+
+    val mono: Boolean get() = this == Retro || this == Cyber || this == Legacy
+    val font: FontFamily get() = if (mono) FontFamily.Monospace else if (this == Zen) FontFamily.Serif else FontFamily.SansSerif
+    val upper: Boolean get() = this == Retro || this == Cyber
+    val shape: Shape
+        get() = when (this) {
+            Legacy -> RoundedCornerShape(10.dp)
+            Retro -> RoundedCornerShape(0.dp)
+            Cyber -> CutCornerShape(topStart = 0.dp, topEnd = 14.dp, bottomEnd = 0.dp, bottomStart = 14.dp)
+            Zen -> RoundedCornerShape(2.dp)
+            Cosmos -> RoundedCornerShape(22.dp)
+        }
+    val btnShape: Shape
+        get() = when (this) {
+            Legacy -> RoundedCornerShape(8.dp)
+            Retro -> RoundedCornerShape(0.dp)
+            Cyber -> CutCornerShape(topEnd = 8.dp, bottomStart = 8.dp)
+            Zen, Cosmos -> CircleShape
+        }
+
+    companion object { fun of(id: String) = entries.firstOrNull { it.id == id } ?: Legacy }
+}
+
+val cyberYellow = Color(0xFFFCEE0A)
+val cyberMagenta = Color(0xFFFF006E)
+
+val LocalPalette = staticCompositionLocalOf { themes[0] }
+val LocalStyle = staticCompositionLocalOf { Style.Legacy }
+
+val pal: Palette @Composable get() = LocalPalette.current
+val sty: Style @Composable get() = LocalStyle.current
+
+@Composable
+fun BcTheme(p: Palette, s: Style, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalPalette provides p, LocalStyle provides s, LocalContentColor provides p.text, content = content)
+}
+
+/** Text in the style's typeface. */
+@Composable
+fun T(
+    text: String, modifier: Modifier = Modifier, color: Color = pal.text, size: TextUnit = 15.sp,
+    bold: Boolean = false, lines: Int = 1, upper: Boolean = false, align: androidx.compose.ui.text.style.TextAlign? = null,
+    spacing: TextUnit = TextUnit.Unspecified,
+) {
+    Text(
+        // U+FE0E: the heart of "♥ Liked" stays a plain glyph in the text color, not an emoji
+        (if (upper && sty.upper) text.uppercase() else text).replace("♥", "♥\uFE0E"), modifier,
+        style = TextStyle(color = color, fontSize = size, fontFamily = sty.font, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, letterSpacing = spacing),
+        maxLines = lines, overflow = TextOverflow.Ellipsis, textAlign = align,
+    )
+}
+
+/** A frame in the style: rounded card, DOS double line, HUD corner brackets, bare paper, or a thin orbit line. */
+@Composable
+fun Panel(modifier: Modifier = Modifier, focused: Boolean = false, pad: PaddingValues = PaddingValues(12.dp), content: @Composable BoxScope.() -> Unit) {
+    val p = pal
+    val s = sty
+    val edge = if (focused) p.b else p.line
+    val m = when (s) {
+        Style.Legacy -> modifier.clip(s.shape).background(p.panel).border(1.dp, edge, s.shape)
+        Style.Retro -> modifier.background(p.panel).drawBehind {
+            val w = 1.5.dp.toPx(); val g = 3.dp.toPx()
+            drawRect(edge, style = Stroke(w))
+            drawRect(edge, Offset(g, g), Size(size.width - 2 * g, size.height - 2 * g), style = Stroke(w))
+        }
+        Style.Cyber -> modifier.clip(s.shape).background(p.panel.copy(alpha = 0.55f)).drawBehind {
+            val w = 2.dp.toPx(); val l = 18.dp.toPx()
+            val col = if (focused) cyberYellow else p.a
+            drawLine(col, Offset(0f, 0f), Offset(l, 0f), w * 2); drawLine(col, Offset(0f, 0f), Offset(0f, l), w * 2)
+            drawLine(col, Offset(size.width, size.height), Offset(size.width - l, size.height), w * 2)
+            drawLine(col, Offset(size.width, size.height), Offset(size.width, size.height - l), w * 2)
+        }
+        Style.Zen -> modifier
+        Style.Cosmos -> modifier.clip(s.shape).background(p.panel.copy(alpha = 0.5f)).border(1.dp, edge.copy(alpha = 0.7f), s.shape)
+    }
+    Box(m.padding(pad), content = content)
+}
+
+@Composable
+fun IconBtn(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 44.dp, tint: Color = pal.text, on: Boolean = false, filled: Boolean = false, desc: String? = null, onClick: () -> Unit) {
+    val p = pal
+    val s = sty
+    val bg = when {
+        filled -> p.a
+        on -> p.a.copy(alpha = 0.18f)
+        s == Style.Retro -> p.deep
+        else -> Color.Transparent
+    }
+    Box(
+        modifier.size(size).clip(s.btnShape).background(bg)
+            .then(if (on && s != Style.Zen) Modifier.border(1.dp, p.a.copy(alpha = 0.6f), s.btnShape) else Modifier)
+            .clickable(remember { MutableInteractionSource() }, ripple(), onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, desc, Modifier.size(size * 0.52f), tint = if (filled) p.bg else if (on) p.a else tint)
+    }
+}
+
+/** A clock that ticks every frame (seconds); drives backdrops and spinning covers. */
+@Composable
+fun frameTime(): Float {
+    var t by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        val start = withFrameNanos { it }
+        while (true) withFrameNanos { t = (it - start) / 1e9f }
+    }
+    return t
+}
+
+/** The backdrop of a style: plain dark, CRT scanlines, HUD grid, quiet paper, or a drifting starfield. */
+@Composable
+fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val p = pal
+    val s = sty
+    val stars = remember { List(140) { Triple(Random.nextFloat(), Random.nextFloat(), Random.nextFloat()) } }
+    val t = if (s == Style.Cosmos || s == Style.Retro) frameTime() else 0f
+    Box(modifier.fillMaxSize().background(p.bg)) {
+        Canvas(Modifier.fillMaxSize()) {
+            when (s) {
+                Style.Legacy -> drawRect(Brush.verticalGradient(listOf(lerp(p.bg, p.c, 0.16f), p.bg, p.bg)))
+                Style.Retro -> {
+                    drawRect(lerp(p.bg, p.c, 0.08f))
+                    val step = 4.dp.toPx()
+                    var y = 0f
+                    while (y < size.height) { drawRect(Color.Black.copy(alpha = 0.16f), Offset(0f, y), Size(size.width, step / 2)); y += step }
+                    val gy = (t * 60f) % (size.height + 200f) - 100f // the glow line drifting down the tube
+                    drawRect(Brush.verticalGradient(listOf(Color.Transparent, p.a.copy(alpha = 0.07f), Color.Transparent), gy - 60f, gy + 60f), Offset(0f, gy - 60f), Size(size.width, 120f))
+                }
+                Style.Cyber -> {
+                    val step = 28.dp.toPx()
+                    var x = 0f
+                    while (x < size.width) { drawLine(p.c.copy(alpha = 0.10f), Offset(x, 0f), Offset(x, size.height)); x += step }
+                    var y = 0f
+                    while (y < size.height) { drawLine(p.c.copy(alpha = 0.10f), Offset(0f, y), Offset(size.width, y)); y += step }
+                    drawRect(Brush.verticalGradient(listOf(cyberMagenta.copy(alpha = 0.08f), Color.Transparent), 0f, size.height * 0.4f))
+                }
+                Style.Zen -> drawRect(Brush.radialGradient(listOf(lerp(p.bg, p.text, 0.045f), p.bg), radius = size.maxDimension * 0.8f))
+                Style.Cosmos -> {
+                    drawRect(Brush.radialGradient(listOf(lerp(p.bg, p.c, 0.22f), p.bg), Offset(size.width * 0.5f, size.height * 0.3f), size.maxDimension * 0.75f))
+                    stars.forEachIndexed { i, (x, y, z) ->
+                        val tw = 0.45f + 0.55f * kotlin.math.sin(t * (0.6f + z * 1.8f) + i).let { (it + 1) / 2 }
+                        val px = ((x + t * 0.004f * (0.3f + z)) % 1f) * size.width
+                        drawCircle(lerp(p.text, p.a, z).copy(alpha = tw * (0.25f + 0.6f * z)), (0.6f + z * 1.4f).dp.toPx() / 1.6f, Offset(px, y * size.height))
+                    }
+                }
+            }
+        }
+        content()
+    }
+}
+
+fun fmtDur(sec: Double): String {
+    val s = sec.toInt().coerceAtLeast(0)
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%02d:%02d".format(s / 60, s % 60)
+}
