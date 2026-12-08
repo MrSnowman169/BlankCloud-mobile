@@ -22,8 +22,12 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        // swiped away while paused: nothing to keep alive
-        if (!Player.exo.playWhenReady || Player.exo.mediaItemCount == 0) stopSelf()
+        // swiped away from the recent apps: the music stops with the app
+        Player.exo.pause()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+        // the app's own controller keeps the service bound, so the process is closed as a whole
+        android.os.Handler(mainLooper).postDelayed({ android.os.Process.killProcess(android.os.Process.myPid()) }, 400)
     }
 
     override fun onDestroy() {

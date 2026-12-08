@@ -126,6 +126,7 @@ private fun SettingsHome() {
                 RowItem(Icons.Rounded.GraphicEq, S("set.sound"), listOf(S("q." + set.quality), "${set.boost}%", if (set.eq.enabled) S("p.eq") else "").filter { it.isNotEmpty() }.joinToString(" · "), tint = p.a) { Ui.setPage = "sound" }
                 RowItem(Icons.Rounded.Palette, S("set.look"), listOf(Style.of(set.style).title, themeTitle(set.theme), Lang.names[Lang.index]).joinToString(" · "), tint = p.b) { Ui.setPage = "look" }
                 RowItem(Icons.Rounded.Wifi, S("set.link"), PcLink.active?.let { it.name + " · " + S(if (online) "pc.online" else "pc.offline") } ?: S("pc.none"), tint = p.play) { Ui.setPage = "link" }
+                UpdateCard()
             }
             // three quick taps on the version turn something on; one more tap turns it off
             var taps by remember { mutableIntStateOf(0) }

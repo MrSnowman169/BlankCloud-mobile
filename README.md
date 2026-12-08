@@ -68,6 +68,8 @@ The switch at the top of the Music tab turns the app into a local player.
 
 - **Equalizer as a curve**: every band is a handle on one line; presets Flat, Bass, Vocal, Treble, Rock, and bass boost.
 - **Volume boost up to 200 %**, like on the desktop, and a choice of **streaming quality**: high, medium, data saver.
+- **Updates**: the app asks GitHub whether a newer version is out; when it is, the settings show an **"Update the app"** button — it downloads the APK and opens the system installer. After an update a short **"What's new"** window shows once.
+- Swiping the app away from the recent apps **stops the music**.
 - **Live visualizers**: bars, mirror, wave, dots, a pulsar around the cover. They follow the sound itself, on the beat. The **live cover** jumps to the beat.
 - Plays **in the background and with the screen off**. Controls in the notification, on the lock screen and on the headphones.
 

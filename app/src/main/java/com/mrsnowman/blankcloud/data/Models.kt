@@ -71,6 +71,7 @@ data class Settings(
     val viz: String = "bars",               // bars | mirror | wave | dots | orb | off
     val liveCover: Boolean = false,         // the cover jumps to the beat
     val snow: Boolean = false,
+    val seenVersion: String = "",           // the version whose "what's new" window was shown
 )
 
 val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true; explicitNulls = false }

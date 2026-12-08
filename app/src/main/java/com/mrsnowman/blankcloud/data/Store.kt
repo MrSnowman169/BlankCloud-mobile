@@ -29,6 +29,8 @@ object Store {
         if (::dir.isInitialized) return
         dir = ctx.filesDir
         _settings.value = read("settings.json") { JSON.decodeFromString<Settings>(it) } ?: Settings()
+        // a new install has nothing to compare with: no "what's new" window for it
+        if (!s.setupDone && s.seenVersion.isEmpty()) update { it.copy(seenVersion = com.mrsnowman.blankcloud.BuildConfig.VERSION_NAME) }
         if (s.deviceId.isEmpty()) update { it.copy(deviceId = UUID.randomUUID().toString().replace("-", "").take(16)) }
         _library.value = (read("library.json") { JSON.decodeFromString<Library>(it) } ?: Library()).let {
             if (it.playlists.isEmpty()) Library() else it

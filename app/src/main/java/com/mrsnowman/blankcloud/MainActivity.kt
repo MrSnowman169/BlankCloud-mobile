@@ -45,6 +45,8 @@ class MainActivity : ComponentActivity() {
         i.getStringExtra("bc_page")?.let { Ui.setPage = it }
         i.getStringExtra("bc_viz")?.let { v -> Store.update { it.copy(viz = v) } }
         if (i.hasExtra("bc_live")) Store.update { it.copy(liveCover = i.getBooleanExtra("bc_live", false)) }
+        i.getStringExtra("bc_ver")?.let { com.mrsnowman.blankcloud.net.Update.current = it }
+        i.getStringExtra("bc_seen")?.let { v -> Store.update { it.copy(seenVersion = v) } }
         if (i.hasExtra("bc_snow")) Store.update { it.copy(snow = i.getBooleanExtra("bc_snow", false)) }
         if (i.hasExtra("bc_karaoke")) Ui.karaoke = i.getBooleanExtra("bc_karaoke", true)
         i.getStringExtra("bc_code")?.let { code -> lifecycleScope.launch { if (pairWith(code)) { Store.update { it.copy(setupDone = true) }; Ui.tab = 2 } } }

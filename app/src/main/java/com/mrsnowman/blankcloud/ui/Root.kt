@@ -146,6 +146,7 @@ fun AppRoot() {
             androidx.compose.animation.Crossfade(set.setupDone, label = "setup") { done -> if (!done) Onboarding() else Box(Modifier.fillMaxSize()) { Main() } }
             Toast()
         }
+        if (set.setupDone) { UpdateWatch(); NewsDialog() }
         if (set.snow) { SnowField.top = if (Ui.player) 1 else 0; Snow() }
     }
 }
