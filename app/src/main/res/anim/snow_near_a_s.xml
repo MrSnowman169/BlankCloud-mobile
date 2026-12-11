@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- one sheet of snow goes down forever; its pair (a above, b below) keeps the sky full, and the sway ends where it began -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false">
+    <translate android:fromYDelta="-100%" android:toYDelta="0" android:duration="8000"
+        android:interpolator="@android:anim/linear_interpolator" android:repeatCount="infinite" android:repeatMode="restart" />
+    <translate android:fromXDelta="0" android:toXDelta="3%" android:duration="8000"
+        android:interpolator="@android:anim/cycle_interpolator" android:repeatCount="infinite" android:repeatMode="restart" />
+</set>

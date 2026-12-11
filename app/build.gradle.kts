@@ -15,8 +15,8 @@ android {
         applicationId = "com.mrsnowman.blankcloud"
         minSdk = 26
         targetSdk = 36
-        versionCode = 106
-        versionName = "1.06"
+        versionCode = 107
+        versionName = "1.07"
     }
 
     // Release signing: keystore.properties in the project root (never committed) names the

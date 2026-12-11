@@ -105,7 +105,7 @@ object Ui {
     var toastN by mutableIntStateOf(0)
     var scanAsk by mutableIntStateOf(0)      // bump to open the QR scanner
     val browse = androidx.compose.runtime.mutableStateListOf<Track>() // opened artist / album / playlist pages, the last on top
-    var setPage by mutableStateOf("")        // settings: "" the list · sound · look · link
+    var setPage by mutableStateOf("")        // settings: "" the list · sound · look · widgets · link
 
     fun say(s: String) { toast = s; toastN++ }
 }
@@ -283,7 +283,7 @@ private fun Main() {
             Ui.queue -> Ui.queue = false
             Ui.karaoke -> Ui.karaoke = false
             Ui.player -> Ui.player = false
-            Ui.tab == 3 && Ui.setPage.isNotEmpty() -> Ui.setPage = ""
+            Ui.tab == 3 && Ui.setPage.isNotEmpty() -> Ui.setPage = if (Ui.setPage == "widgets") "look" else ""
             Ui.browse.isNotEmpty() && Ui.tab <= 1 -> Ui.browse.removeLastOrNull()
             Ui.openList != null -> Ui.openList = null
             else -> Ui.openFolder = null

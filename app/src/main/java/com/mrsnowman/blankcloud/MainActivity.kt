@@ -49,6 +49,10 @@ class MainActivity : ComponentActivity() {
         i.getStringExtra("bc_seen")?.let { v -> Store.update { it.copy(seenVersion = v) } }
         if (i.hasExtra("bc_snow")) Store.update { it.copy(snow = i.getBooleanExtra("bc_snow", false)) }
         if (i.hasExtra("bc_karaoke")) Ui.karaoke = i.getBooleanExtra("bc_karaoke", true)
+        i.getStringExtra("bc_play")?.split("|")?.let { a -> // url|title|artist|cover
+            com.mrsnowman.blankcloud.player.Player.play(listOf(com.mrsnowman.blankcloud.data.Track(url = a[0], title = a[1], artist = a[2], cover = a[3], source = "yt")), 0, "adb")
+        }
+        i.getStringExtra("bc_wstyle")?.let { v -> Store.update { it.copy(widgetStyle = v) } }
         i.getStringExtra("bc_code")?.let { code -> lifecycleScope.launch { if (pairWith(code)) { Store.update { it.copy(setupDone = true) }; Ui.tab = 2 } } }
     }
 }

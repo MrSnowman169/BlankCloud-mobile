@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -66,6 +67,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mrsnowman.blankcloud.BuildConfig
 import com.mrsnowman.blankcloud.data.Store
+import com.mrsnowman.blankcloud.widget.BigWidget
+import com.mrsnowman.blankcloud.widget.WideWidget
+import com.mrsnowman.blankcloud.widget.Widgets
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.asImageBitmap
 import com.mrsnowman.blankcloud.link.PcLink
 import com.mrsnowman.blankcloud.player.Player
 
@@ -81,9 +88,9 @@ private fun Group(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Page(title: String, content: @Composable () -> Unit) {
+private fun Page(title: String, back: String = "", content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Header(title, onBack = { Ui.setPage = "" })
+        Header(title, onBack = { Ui.setPage = back })
         content()
         Spacer(Modifier.height(24.dp))
     }
@@ -107,6 +114,7 @@ fun SettingsTab() {
         when (page) {
             "sound" -> SoundPage()
             "look" -> LookPage()
+            "widgets" -> WidgetsPage()
             "link" -> LinkPage()
             else -> SettingsHome()
         }
@@ -235,6 +243,8 @@ private fun LookPage() {
     val st by Player.state.collectAsState()
     var edit by remember { mutableStateOf(false) }
     Page(S("set.look")) {
+        Spacer(Modifier.height(6.dp))
+        RowItem(Icons.Rounded.Widgets, S("set.widgets"), widgetTitle(set.widgetStyle) + " · " + (if (set.widgetTheme == "auto") S("wg.auto") else themeTitle(set.widgetTheme)), tint = p.a) { Ui.setPage = "widgets" }
         Group(S("set.lang")) { Chips(Lang.codes.zip(Lang.names), set.lang.ifEmpty { Lang.codes[Lang.index] }) { c -> Store.update { it.copy(lang = c) } } }
         Group(S("set.theme")) {
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -274,6 +284,41 @@ private fun LookPage() {
         }
     }
     if (edit) ColorDialog(set.accent, { edit = false }) { v -> edit = false; Store.update { it.copy(accent = v, theme = "custom") } }
+}
+
+private fun widgetTitle(id: String) = if (id == "auto") S("wg.auto") else Style.of(id).title
+
+/** The home-screen widgets: their style and colors, their own or the app's, with a live picture of both. */
+@Composable
+private fun WidgetsPage() {
+    val p = pal
+    val set by Store.settings.collectAsState()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val rev by Widgets.revision.collectAsState()
+    val d = androidx.compose.ui.platform.LocalDensity.current.density
+    var wide by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var big by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(rev, set.widgetStyle, set.widgetTheme, set.style, set.theme, set.accent, set.snow) {
+        wide = Widgets.preview(330, 92, d); big = Widgets.preview(190, 200, d)
+    }
+    Page(S("set.widgets"), back = "look") {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            wide?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().aspectRatio(330f / 92f)) }
+            big?.let { Image(it.asImageBitmap(), null, Modifier.width(190.dp).height(200.dp)) }
+        }
+        Group(S("wg.style")) {
+            Chips(listOf("auto" to S("wg.auto")) + Style.entries.map { it.id to it.title }, set.widgetStyle) { v -> Store.update { it.copy(widgetStyle = v) } }
+        }
+        Group(S("wg.theme")) {
+            Chips(listOf("auto" to S("wg.auto")) + (themes.map { it.name } + "custom" + "adapted").map { it to themeTitle(it) }, set.widgetTheme) { v -> Store.update { it.copy(widgetTheme = v) } }
+            T(S("wg.note"), color = p.dim, size = 12.sp, lines = 4)
+        }
+        if (Widgets.canPin(ctx)) Group(S("wg.add")) {
+            BigButton(S("wg.addWide"), icon = Icons.Rounded.Widgets) { Widgets.pin(ctx, WideWidget::class.java) }
+            Spacer(Modifier.height(8.dp))
+            BigButton(S("wg.addBig"), icon = Icons.Rounded.Widgets) { Widgets.pin(ctx, BigWidget::class.java) }
+        }
+    }
 }
 
 /** The paired computers: tap to make one active, rename it, forget it. */

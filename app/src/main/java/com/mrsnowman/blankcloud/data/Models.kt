@@ -71,6 +71,8 @@ data class Settings(
     val viz: String = "bars",               // bars | mirror | wave | dots | orb | off
     val liveCover: Boolean = false,         // the cover jumps to the beat
     val snow: Boolean = false,
+    val widgetStyle: String = "auto",       // the home-screen widgets: auto (as in the app) or a style id
+    val widgetTheme: String = "auto",       // the same for their colors
     val seenVersion: String = "",           // the version whose "what's new" window was shown
 )
 

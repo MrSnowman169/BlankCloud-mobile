@@ -73,6 +73,7 @@ The switch at the top of the Music tab turns the app into a local player.
 
 - Five **interface styles** — five different apps: Legacy, Retro, Cyberpunk, Zen, Cosmos.
 - **Themes**: chrome, aqua, sunset, mono, neon, custom (the accent color is picked on a palette) and **adaptive** — colors from the track's cover.
+- **Home-screen widgets**: a wide one and one with a big cover. They stretch to any size and follow the app's style and colors, or keep their own (Interface → Widgets).
 - Settings in three sections: **Sound**, **Interface**, **Connection**. The version is at the bottom — tapping it turns on an easter egg.
 - Portrait and landscape; Русский, Українська, English.
 

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the picture is drawn by the app (WidgetArt), the snow slides over it, the empty boxes are the buttons -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:clipToOutline="true"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/w_art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="BlankCloud"
+        android:scaleType="fitXY" />
+
+    <FrameLayout
+        android:id="@+id/w_snow"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/w_clip"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <FrameLayout
+                android:id="@+id/w_fall"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <FrameLayout style="@style/SnowLayer" android:layoutAnimation="@anim/snow_far_a">
+                    <ImageView android:id="@+id/w_far_a" style="@style/SnowSheet" />
+                </FrameLayout>
+                <FrameLayout style="@style/SnowLayer" android:layoutAnimation="@anim/snow_far_b">
+                    <ImageView android:id="@+id/w_far_b" style="@style/SnowSheet" />
+                </FrameLayout>
+                <FrameLayout style="@style/SnowLayer" android:layoutAnimation="@anim/snow_near_a">
+                    <ImageView android:id="@+id/w_near_a" style="@style/SnowSheet" />
+                </FrameLayout>
+                <FrameLayout style="@style/SnowLayer" android:layoutAnimation="@anim/snow_near_b">
+                    <ImageView android:id="@+id/w_near_b" style="@style/SnowSheet" />
+                </FrameLayout>
+            </FrameLayout>
+        </FrameLayout>
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/w_row"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <FrameLayout android:id="@+id/w_like" style="@style/WidgetKey" />
+        <FrameLayout android:id="@+id/w_prev" style="@style/WidgetKey" />
+        <FrameLayout android:id="@+id/w_play" style="@style/WidgetKey" android:layout_weight="3" />
+        <FrameLayout android:id="@+id/w_next" style="@style/WidgetKey" />
+        <FrameLayout android:id="@+id/w_repeat" style="@style/WidgetKey" />
+    </LinearLayout>
+</FrameLayout>
