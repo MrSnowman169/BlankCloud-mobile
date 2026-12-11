@@ -248,7 +248,8 @@ fun InputDialog(title: String, hint: String, initial: String, onDismiss: () -> U
 @Composable
 fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, leading: ImageVector? = null, onDone: () -> Unit = {}) {
     val p = pal
-    Row(Modifier.fillMaxWidth().snowy().clip(sty.btnShape.let { if (sty == Style.Zen || sty == Style.Cosmos) androidx.compose.foundation.shape.RoundedCornerShape(24.dp) else it }).background(p.panel).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    val shape = sty.btnShape.let { if (sty == Style.Zen || sty == Style.Cosmos) androidx.compose.foundation.shape.RoundedCornerShape(24.dp) else it }
+    Row(Modifier.fillMaxWidth().snowy(shape).clip(shape).background(p.panel).padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         if (leading != null) { Icon(leading, null, Modifier.size(20.dp), tint = p.dim); Spacer(Modifier.width(10.dp)) }
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) T(hint, color = p.dim, size = 16.sp)
@@ -315,11 +316,11 @@ private fun Main() {
             NavBar(true)
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 tabs(Modifier.weight(1f).fillMaxWidth())
-                AnimatedVisibility(Ui.tab != 2, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { Box(Modifier.snowy()) { MiniPlayer() } }
+                AnimatedVisibility(Ui.tab != 2, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { MiniPlayer() }
             }
         } else Column(Modifier.fillMaxSize()) {
             tabs(Modifier.weight(1f).fillMaxWidth())
-            AnimatedVisibility(Ui.tab != 2, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { Box(Modifier.snowy()) { MiniPlayer() } }
+            AnimatedVisibility(Ui.tab != 2, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { MiniPlayer() }
             NavBar(false)
         }
     }

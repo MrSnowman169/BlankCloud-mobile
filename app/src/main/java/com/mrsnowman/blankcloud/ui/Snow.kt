@@ -3,6 +3,8 @@ package com.mrsnowman.blankcloud.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -16,8 +18,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
@@ -50,6 +55,25 @@ object SnowField {
         var l = 0f; var t = 0f; var r = 0f
         var open = false           // its top edge is on the screen and not cut by a scrolling list
         var h = FloatArray(0)      // the drift along the top edge, px, one value per [bin]
+        var rl = 0f; var rr = 0f   // the upper corners: how far in they reach, px
+        var cut = false            // cut off straight, not round
+        var base = FloatArray(0)   // how far below [t] the real edge is in each bin
+        var hold = FloatArray(0)   // how well snow stays there: 1 on the flat, 0 on a steep side
+
+        /** The outline of the upper edge for [bins] columns: round corners go down as a circle does. */
+        fun shape(bins: Int, bin: Float) {
+            h = FloatArray(bins); base = FloatArray(bins); hold = FloatArray(bins)
+            for (b in 0 until bins) {
+                val cx = (b + 0.5f) * bin; val w = r - l
+                val rad: Float; val into: Float // the corner this column is in, how far from its inner end
+                if (cx < rl) { rad = rl; into = rl - cx } else if (w - cx < rr) { rad = rr; into = rr - (w - cx) } else { rad = 0f; into = 0f }
+                if (rad < 1f) { hold[b] = 1f; continue }
+                if (cut) { base[b] = into; hold[b] = 0.4f; continue }
+                val up = kotlin.math.sqrt(max(0f, rad * rad - into * into))
+                base[b] = rad - up
+                hold[b] = ((up / rad - 0.5f) / 0.5f).coerceIn(0f, 1f) // nothing stays on a side steeper than 60°
+            }
+        }
     }
 
     val surfaces = ArrayList<Surface>()
@@ -58,14 +82,22 @@ object SnowField {
     var fx = -1f; var fy = -1f; var fDown = false; var fTap = false
 }
 
-/** Snow can lie on this control. Costs nothing while it does not snow. */
-fun Modifier.snowy(): Modifier = composed {
+/** Snow can lie on this control, along the upper edge of its [shape]. Costs nothing while it does not snow. */
+fun Modifier.snowy(shape: Shape = RectangleShape): Modifier = composed {
     if (!SnowField.on) return@composed this
     val layer = LocalSnowLayer.current
     val s = remember { SnowField.Surface(layer) }
     DisposableEffect(Unit) { SnowField.surfaces.add(s); onDispose { SnowField.surfaces.remove(s) } }
+    val density = LocalDensity.current
     onGloballyPositioned { c ->
         val b = c.boundsInRoot()
+        val cs = shape as? CornerBasedShape
+        val size = Size(c.size.width.toFloat(), c.size.height.toFloat())
+        val most = min(size.width, size.height) / 2
+        val rl = cs?.topStart?.toPx(size, density)?.coerceAtMost(most) ?: 0f
+        val rr = cs?.topEnd?.toPx(size, density)?.coerceAtMost(most) ?: 0f
+        if (rl != s.rl || rr != s.rr) { s.rl = rl; s.rr = rr; s.h = FloatArray(0) } // another shape: the snow lies down anew
+        s.cut = cs is CutCornerShape
         s.l = b.left; s.r = b.right; s.t = b.top
         s.open = b.width > 8f && b.height > 4f && abs(c.positionInRoot().y - b.top) < 1f
     }
@@ -120,7 +152,7 @@ fun Snow(modifier: Modifier = Modifier) {
         while (left > 0.6f * d && i < MAX) {
             if (!live[i]) {
                 r[i] = (1.6f + Random.nextFloat() * 1.6f) * d
-                x[i] = s.l + (b + Random.nextFloat()) * bin; y[i] = s.t + 2f * d
+                x[i] = s.l + (b + Random.nextFloat()) * bin; y[i] = s.t + s.base[b] + 2f * d
                 vx[i] = push + (Random.nextFloat() - 0.5f) * 90f * d; vy[i] = -Random.nextFloat() * 50f * d
                 ph[i] = Random.nextFloat() * 6.28f; live[i] = true
                 left -= 1.4f * d
@@ -180,10 +212,10 @@ fun Snow(modifier: Modifier = Modifier) {
                     if (!s.open || s.layer != topL || x[i] < s.l || x[i] > s.r) continue
                     val b = ((x[i] - s.l) / bin).toInt()
                     if (b < 0 || b >= s.h.size) continue
-                    val top = s.t - s.h[b]
+                    val top = s.t + s.base[b] - s.h[b]
                     if (py <= top && y[i] >= top) {
                         val edge = min(b, s.h.size - 1 - b)
-                        val cap = min(8.5f * d, (edge + 1) * 1.5f * d)   // a drift is a mound: low at the edges
+                        val cap = min(8.5f * d * s.hold[b], (edge + 1) * 1.5f * d)   // a drift is a mound: low at the edges
                         if (s.h[b] < cap) {
                             val add = r[i] * 1.5f
                             s.h[b] += add * 0.34f
@@ -207,7 +239,7 @@ fun Snow(modifier: Modifier = Modifier) {
             for (k in surf.indices) {
                 val s = surf[k]
                 val bins = max(0, ((s.r - s.l) / bin).toInt())
-                if (s.h.size != bins) s.h = FloatArray(bins)
+                if (s.h.size != bins) s.shape(bins, bin)
                 if (bins == 0) continue
                 if (SnowField.fTap && s.layer == topL && SnowField.fx >= s.l && SnowField.fx <= s.r && SnowField.fy >= s.t - 16f * d && SnowField.fy <= s.t + 90f * d) {
                     val c = ((SnowField.fx - s.l) / bin).toInt()
@@ -220,6 +252,8 @@ fun Snow(modifier: Modifier = Modifier) {
                 }
                 for (b in 0 until bins) {
                     if (s.h[b] <= 0f) continue
+                    val over = s.h[b] - 8.5f * d * s.hold[b]               // on a round side it slips away
+                    if (over > 0f && s.base[b] > 0f) s.h[b] -= over * 0.25f
                     s.h[b] -= 0.0004f * d * (1.6f - heavy)                 // it settles and melts, faster in a light snowfall
                     if (blow && s.h[b] > 2f * d && Random.nextFloat() < 0.012f) shed(s, b, sim.wind * 0.6f)
                     if (s.h[b] < 0f) s.h[b] = 0f
@@ -248,9 +282,12 @@ fun Snow(modifier: Modifier = Modifier) {
             if (!any) continue
             path.reset()
             val y0 = s.t + oy + 1f
-            path.moveTo(s.l + ox, y0)
-            for (b in s.h.indices) path.lineTo(s.l + ox + (b + 0.5f) * bin, y0 - s.h[b])
-            path.lineTo(s.l + ox + s.h.size * bin, y0)
+            val n = s.h.size
+            path.moveTo(s.l + ox, y0 + if (s.rl > 0f) s.base[0] else 0f)
+            for (b in 0 until n) path.lineTo(s.l + ox + (b + 0.5f) * bin, y0 + s.base[b] - s.h[b])
+            path.lineTo(s.l + ox + n * bin, y0 + if (s.rr > 0f) s.base[n - 1] else 0f)
+            // back along the control itself, so the snow hugs its curve
+            if (s.rl > 0f || s.rr > 0f) for (b in n - 1 downTo 0) path.lineTo(s.l + ox + (b + 0.5f) * bin, y0 + s.base[b])
             path.close()
             drawPath(path, white.copy(alpha = 0.93f))
         }

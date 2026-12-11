@@ -239,7 +239,7 @@ fun IconBtn(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 44.dp, 
     val p = pal
     val s = sty
     val src = remember { MutableInteractionSource() }
-    val base = modifier.size(size).pressScale(src).then(if (filled || sty == Style.Retro) Modifier.snowy() else Modifier)
+    val base = modifier.size(size).pressScale(src).then(if (filled || sty == Style.Retro) Modifier.snowy(s.btnShape) else Modifier)
     val ink: Color
     val m: Modifier
     when (s) {

@@ -36,18 +36,21 @@ import kotlinx.coroutines.launch
 
 /** What a release brought, very briefly: ru · uk · en. The newest first. */
 private val notes: List<Pair<String, List<List<String>>>> = listOf(
-    "1.07" to listOf(
+    "1.08" to listOf(
         listOf(
             "Виджеты на рабочий стол: широкий и с большой обложкой, тянутся под любой размер",
             "Виджет меняет стиль и цвета вместе с приложением; свои — в «Интерфейс → Виджеты»",
+            "Исправлены мелкие баги",
         ),
         listOf(
             "Віджети на робочий стіл: широкий і з великою обкладинкою, тягнуться під будь-який розмір",
             "Віджет змінює стиль і кольори разом із застосунком; власні — в «Інтерфейс → Віджети»",
+            "Виправлено дрібні баги",
         ),
         listOf(
             "Home-screen widgets: a wide one and one with a big cover, resizable to any size",
             "The widget follows the app's style and colors; set its own in Interface → Widgets",
+            "Minor bug fixes",
         ),
     ),
     "1.06" to listOf(

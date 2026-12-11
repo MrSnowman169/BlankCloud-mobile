@@ -90,7 +90,7 @@ fun Card(modifier: Modifier = Modifier, glow: Color? = null, onLong: (() -> Unit
         else -> p.text.copy(alpha = 0.08f)
     }, tween(150, easing = FastOutSlowInEasing), label = "ring")
     Box(
-        modifier.pressScale(src, 0.97f).snowy()
+        modifier.pressScale(src, 0.97f).snowy(shape)
             .then(if (s == Style.Retro) Modifier.padding(end = 4.dp, bottom = 4.dp).drawBehind { drawRect(Color.Black.copy(alpha = 0.6f), Offset(4.dp.toPx(), 4.dp.toPx()), size) } else Modifier)
             .clip(shape).background(fill)
             .then(if (glow != null && s != Style.Retro) Modifier.background(Brush.linearGradient(listOf(glow.copy(alpha = 0.26f), glow.copy(alpha = 0.06f), Color.Transparent))) else Modifier)

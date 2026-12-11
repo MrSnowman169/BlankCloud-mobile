@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -196,7 +197,7 @@ fun BigButton(text: String, modifier: Modifier = Modifier, primary: Boolean = fa
     val p = pal
     val s = sty
     val src = remember { MutableInteractionSource() }
-    val m = modifier.fillMaxWidth().heightIn(min = 50.dp).pressScale(src, 0.96f).snowy()
+    val m = modifier.fillMaxWidth().heightIn(min = 50.dp).pressScale(src, 0.96f).snowy(when (s) { Style.Cyber -> CutCornerShape(topEnd = 14.dp, bottomStart = 14.dp); Style.Zen, Style.Cosmos -> pill; else -> s.btnShape })
     val ink: Color
     val box: Modifier
     when (s) {
@@ -312,7 +313,7 @@ fun NavBar(rail: Boolean) {
         Style.Legacy -> Modifier.background(lerp(p.bg, p.deep, 0.35f))
     }
     if (rail) Column(Modifier.fillMaxHeight().width(if (s == Style.Retro || s == Style.Zen) 112.dp else 92.dp).then(bg)) { items.indices.forEach { Item(it, Modifier.weight(1f).fillMaxWidth()) } }
-    else Row(Modifier.fillMaxWidth().then(bg).snowy().padding(vertical = if (s == Style.Retro) 0.dp else 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) { items.indices.forEach { Item(it, Modifier.weight(if (s == Style.Cosmos && Ui.tab == it) 2.2f else 1f)) } }
+    else Row(Modifier.fillMaxWidth().then(bg).snowy(if (s == Style.Cosmos) RoundedCornerShape(32.dp) else androidx.compose.ui.graphics.RectangleShape).padding(vertical = if (s == Style.Retro) 0.dp else 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) { items.indices.forEach { Item(it, Modifier.weight(if (s == Style.Cosmos && Ui.tab == it) 2.2f else 1f)) } }
 }
 
 // ---------- the mini player ----------
@@ -331,12 +332,14 @@ fun MiniPlayer() {
 
     @Composable
     fun Buttons() {
+        IconBtn(Icons.Rounded.SkipPrevious, size = 40.dp, onClick = { Player.prev() })
+        Spacer(Modifier.width(4.dp))
         IconBtn(if (st.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, size = 40.dp, filled = s == Style.Cosmos || s == Style.Cyber, onClick = { Player.toggle() })
         Spacer(Modifier.width(4.dp))
         IconBtn(Icons.Rounded.SkipNext, size = 40.dp, onClick = { Player.next() })
     }
     when (s) {
-        Style.Retro -> Column(Modifier.fillMaxWidth().background(p.deep).then(open).drawBehind { drawLine(p.dim, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx()) }.padding(horizontal = 10.dp, vertical = 6.dp)) {
+        Style.Retro -> Column(Modifier.fillMaxWidth().snowy().background(p.deep).then(open).drawBehind { drawLine(p.dim, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx()) }.padding(horizontal = 10.dp, vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     T((if (st.playing) "► " else "‖ ") + title.uppercase(), color = p.play, size = 14.sp, bold = true)
@@ -349,7 +352,7 @@ fun MiniPlayer() {
                 for (k in 0 until n) drawRect(if (k / n.toFloat() < frac) p.a else p.dim.copy(alpha = 0.35f), Offset(k * (w + gap), 0f), Size(w, size.height))
             }
         }
-        Style.Zen -> Column(Modifier.fillMaxWidth().then(open)) {
+        Style.Zen -> Column(Modifier.fillMaxWidth().snowy().then(open)) {
             Canvas(Modifier.fillMaxWidth().height(1.dp)) { drawRect(p.dim.copy(alpha = 0.4f)); drawRect(p.text, size = Size(size.width * frac, size.height)) }
             Row(Modifier.padding(horizontal = 28.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { T(title, size = 15.sp); T(sub, color = p.dim, size = 12.sp) }
@@ -357,7 +360,7 @@ fun MiniPlayer() {
             }
         }
         Style.Cosmos -> Box(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
-            Row(Modifier.fillMaxWidth().clip(pill).background(p.panel.copy(alpha = 0.85f)).border(1.dp, p.a.copy(alpha = 0.45f), pill).then(open)
+            Row(Modifier.fillMaxWidth().snowy(pill).clip(pill).background(p.panel.copy(alpha = 0.85f)).border(1.dp, p.a.copy(alpha = 0.45f), pill).then(open)
                 .drawBehind { drawRect(Brush.horizontalGradient(listOf(p.a.copy(alpha = 0.28f), p.b.copy(alpha = 0.28f))), size = Size(size.width * frac, size.height)) }
                 .padding(start = 6.dp, end = 10.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.rotate(rememberSpin(st.playing, 9f))) { Thumb(t.cover, 44.dp) }
@@ -366,7 +369,7 @@ fun MiniPlayer() {
                 Buttons()
             }
         }
-        Style.Cyber -> Column(Modifier.fillMaxWidth().background(p.bg.copy(alpha = 0.92f)).then(open)) {
+        Style.Cyber -> Column(Modifier.fillMaxWidth().snowy().background(p.bg.copy(alpha = 0.92f)).then(open)) {
             Canvas(Modifier.fillMaxWidth().height(4.dp)) {
                 val n = 48; val gap = 2.dp.toPx(); val w = (size.width - gap * (n - 1)) / n
                 for (k in 0 until n) drawRect(if (k / n.toFloat() < frac) (if (k % 12 == 11) cyberYellow else p.a) else p.deep, Offset(k * (w + gap), 0f), Size(w, size.height))
@@ -377,7 +380,7 @@ fun MiniPlayer() {
                 Buttons()
             }
         }
-        Style.Legacy -> Column(Modifier.fillMaxWidth().background(lerp(p.bg, p.deep, 0.75f)).then(open)) {
+        Style.Legacy -> Column(Modifier.fillMaxWidth().snowy().background(lerp(p.bg, p.deep, 0.75f)).then(open)) {
             Canvas(Modifier.fillMaxWidth().height(2.dp)) { drawRect(Brush.horizontalGradient(listOf(p.a, p.b)), size = Size(size.width * frac, size.height)) }
             Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Thumb(t.cover, 42.dp); Spacer(Modifier.width(10.dp))
