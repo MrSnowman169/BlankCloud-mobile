@@ -14,6 +14,8 @@ import java.util.UUID
 
 /** Settings and playlists: two small JSON files in the app's private folder. */
 object Store {
+    /** origin of a playlist received from a PC with its files: blankcloud-pc:<pc id>/<list id> */
+    const val PC_PLAYLIST = "blankcloud-pc:"
     private lateinit var dir: File
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lock = Mutex()
@@ -62,6 +64,25 @@ object Store {
         write("library.json", JSON.encodeToString(Library.serializer(), l))
     }
 
+    /** Offline copies from a PC have a stable origin, independent of other playlists' names. */
+    internal suspend fun receivePcPlaylists(lists: List<Playlist>): Int = kotlinx.coroutines.withContext(Dispatchers.Main) {
+        if (lists.isEmpty()) return@withContext 0
+        val current = _library.value.playlists.toMutableList()
+        var changed = 0
+        for (incoming in lists) {
+            val index = current.indexOfFirst { it.origin == incoming.origin }
+            if (index < 0) {
+                current.add(incoming)
+                changed++
+            } else if (current[index].tracks != incoming.tracks) {
+                current[index] = current[index].copy(tracks = incoming.tracks)
+                changed++
+            }
+        }
+        if (changed > 0) setLibrary(Library(current))
+        changed
+    }
+
     // ---- playlists
     val liked: Playlist get() = _library.value.playlists.first()
     fun isLiked(t: Track) = liked.tracks.any { it.key == t.key }
@@ -81,7 +102,7 @@ object Store {
     fun addList(p: Playlist) {
         val ps = _library.value.playlists
         // a list with the same name and origin is replaced: importing from the PC twice makes no copies
-        val i = ps.indexOfFirst { it.name == p.name && ps.indexOf(it) > 0 }
+        val i = ps.indexOfFirst { it.name == p.name && ps.indexOf(it) > 0 && !it.origin.startsWith(PC_PLAYLIST) }
         setLibrary(Library(if (i > 0) ps.toMutableList().also { it[i] = p } else ps + p))
     }
 
@@ -107,7 +128,7 @@ object Store {
                 ps[0] = ps[0].copy(tracks = ps[0].tracks + extra)
                 n += extra.size
             } else {
-                val at = ps.indexOfFirst { it.name == clean.name }.takeIf { it > 0 }
+                val at = ps.indexOfFirst { it.name == clean.name && !it.origin.startsWith(PC_PLAYLIST) }.takeIf { it > 0 }
                 if (at != null) ps[at] = clean else ps.add(clean)
                 n += clean.tracks.size
             }

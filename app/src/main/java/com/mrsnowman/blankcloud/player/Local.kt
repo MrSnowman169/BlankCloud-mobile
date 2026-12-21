@@ -16,6 +16,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -28,7 +33,8 @@ data class Folder(val name: String, val path: String, val own: Boolean, val coun
 
 @Serializable
 private data class Meta(val title: String = "", val artist: String = "", val duration: Int = 0, val cover: String = "", val mtime: Long = 0, val info: String = "",
-                        val src: String = "") // the online track (its key) this file was downloaded from
+                        val src: String = "", // the online track (its key) this file was downloaded from
+                        val pcId: String = "", val pcSize: Long = 0, val pcMtime: Long = 0) // SHA-256 of the file, as the PC names it
 
 /** A playlist being downloaded: how far it got. */
 data class Batch(val name: String, val total: Int, val done: Int = 0, val failed: Int = 0, val skipped: Int = 0) {
@@ -152,7 +158,8 @@ object Local {
             val kbps = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull()?.div(1000)
             val info = listOfNotNull(file.extension.uppercase(), rate?.let { "%.1f kHz".format(it / 1000.0).replace(".0 ", " ") }, bits?.let { "$it bit" },
                 kbps?.takeIf { it > 0 }?.let { "$it kbps" }).joinToString(" · ")
-            Meta(title, artist, dur.takeIf { it > 0 } ?: old?.duration ?: 0, cover, file.lastModified(), info, src = old?.src.orEmpty())
+            (old ?: Meta()).copy(title = title, artist = artist, duration = dur.takeIf { it > 0 } ?: old?.duration ?: 0,
+                cover = cover, mtime = file.lastModified(), info = info)
         } catch (e: Exception) {
             (old ?: Meta()).copy(mtime = file.lastModified(), info = file.extension.uppercase())
         } finally {
@@ -208,6 +215,113 @@ object Local {
         val ok = f.delete()
         if (ok) { index.remove(f.absolutePath); saveIndex(); _rev.value++ }
         return ok
+    }
+
+    // ---- downloads received from the PC (link/DownloadTransfer.kt)
+
+    private fun localTrack(file: File, meta: Meta) = Track(
+        title = meta.title.ifBlank { file.nameWithoutExtension }, artist = meta.artist, duration = meta.duration,
+        url = Uri.fromFile(file).toString(), cover = meta.cover, source = "local", query = meta.info,
+    )
+
+    private fun MessageDigest.hexDigest(): String = digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+
+    /** The files of the app's folders that the PC already sent (or that are the same file): PC id → track. */
+    internal suspend fun matchingPcAudio(wanted: Map<String, Long>): Map<String, Track> {
+        if (wanted.isEmpty()) return emptyMap()
+        val sizes = wanted.values.toSet()
+        val found = mutableMapOf<String, Track>()
+        var indexChanged = false
+        for (dir in root.listFiles().orEmpty()) {
+            if (!dir.isDirectory) continue
+            for (file in dir.listFiles().orEmpty()) {
+                currentCoroutineContext().ensureActive()
+                if (!isAudio(file)) continue
+                val size = file.length()
+                if (size !in sizes) continue // only a file of a wanted size is worth hashing
+                val path = file.absolutePath
+                val mtime = file.lastModified()
+                val meta = index[path]
+                val id = if (meta != null && meta.pcId.isNotEmpty() && meta.pcSize == size && meta.pcMtime == mtime) {
+                    meta.pcId
+                } else {
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    try {
+                        file.inputStream().use { input ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                currentCoroutineContext().ensureActive()
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                digest.update(buffer, 0, count)
+                            }
+                        }
+                    } catch (_: IOException) {
+                        continue
+                    }
+                    if (file.length() != size || file.lastModified() != mtime) continue
+                    digest.hexDigest()
+                }
+                if (wanted[id] != size || id in found) continue
+                val info = if (meta != null && meta.mtime == mtime) meta else readMeta(file, meta)
+                val indexed = info.copy(pcId = id, pcSize = size, pcMtime = mtime)
+                if (indexed != meta) {
+                    index[path] = indexed
+                    indexChanged = true
+                }
+                found[id] = localTrack(file, indexed)
+            }
+        }
+        if (indexChanged) saveIndex()
+        return found
+    }
+
+    /**
+     * Saves one file sent by the PC into Downloads: written to a temporary .part file,
+     * kept only when its size and SHA-256 match the catalog entry.
+     */
+    internal suspend fun receivePcAudio(id: String, size: Long, name: String, track: Track, input: InputStream): Track {
+        val extension = name.substringAfterLast('.', "").lowercase()
+        if (extension !in exts || size <= 0) throw IOException("Unsupported PC download")
+        val dir = File(root, DOWNLOADS).apply { mkdirs() }
+        val temp = File.createTempFile(".pc-", ".part", dir)
+        try {
+            val digest = MessageDigest.getInstance("SHA-256")
+            var received = 0L
+            temp.outputStream().buffered().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    received += count
+                    if (received > size) throw IOException("PC sent too much data")
+                    digest.update(buffer, 0, count)
+                    output.write(buffer, 0, count)
+                }
+            }
+            val checksum = digest.hexDigest()
+            if (received != size || checksum != id) throw IOException("Incomplete or changed PC file")
+            val base = readMeta(temp, null)
+            val saved = synchronized(this@Local) {
+                val file = free(dir, safe(track.display.ifBlank { name.substringBeforeLast('.') }) + "." + extension)
+                if (!temp.renameTo(file)) throw IOException("Could not save transferred file")
+                val mtime = file.lastModified()
+                val meta = base.copy(title = track.title.ifBlank { base.title }, artist = track.artist.ifBlank { base.artist },
+                    duration = base.duration.takeIf { it > 0 } ?: track.duration, mtime = mtime,
+                    info = base.info.replaceFirst("PART", extension.uppercase()), pcId = id, pcSize = size, pcMtime = mtime)
+                index[file.absolutePath] = meta
+                saveIndex().onFailure {
+                    index.remove(file.absolutePath)
+                    file.delete()
+                }.getOrThrow()
+                localTrack(file, meta)
+            }
+            _rev.update { it + 1 }
+            return saved
+        } finally {
+            temp.delete()
+        }
     }
 
     /** The downloaded file of an online track, null when it is not downloaded (or the file is gone). */

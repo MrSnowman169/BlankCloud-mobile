@@ -45,6 +45,7 @@ data class PcState(
     val qName: String = "", val qIdx: Int = 0, val qLen: Int = 0, val qRev: Int = 0, val libRev: Int = 0,
     val theme: PcTheme = PcTheme(), val style: String = "legacy", val lang: String = "",
     val karaoke: Boolean = false, val handoff: Long = 0, val rev: Int = 0,
+    val downloads: Boolean = false, val transfer: Long = 0, // the PC serves /v1/downloads; a transfer waits for this phone
 ) {
     @kotlinx.serialization.Transient var got: Long = System.currentTimeMillis() // when this phone received it
     /** position right now: the computer's value plus the time that passed since */
@@ -72,13 +73,20 @@ object PcLink {
     private val http = Sources.http.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(40, TimeUnit.SECONDS).build()
     private val quick = Sources.http.newBuilder().connectTimeout(2, TimeUnit.SECONDS).readTimeout(6, TimeUnit.SECONDS).build()
     private val json = "application/json".toMediaType()
+    // the downloads go only to the paired PC: no proxy, no redirects (the token must not travel further)
+    private val files = http.newBuilder().proxy(java.net.Proxy.NO_PROXY).followRedirects(false).followSslRedirects(false).build()
     private var loop: Job? = null
+    private var downloadJob: Job? = null
+    private var downloadDevice = ""
+    private var attemptedTransfer: Pair<String, Long>? = null
     private var host = ""
 
     private val _state = MutableStateFlow<PcState?>(null)
     val state: StateFlow<PcState?> = _state
     private val _online = MutableStateFlow(false)
     val online: StateFlow<Boolean> = _online
+    private val _downloads = MutableStateFlow(PcDownloadStatus())
+    internal val downloads: StateFlow<PcDownloadStatus> = _downloads
     private val _queue = MutableStateFlow<Pair<Int, List<Track>>>(-1 to emptyList())
     val queue: StateFlow<Pair<Int, List<Track>>> = _queue
     private val _library = MutableStateFlow<List<Playlist>>(emptyList())
@@ -148,6 +156,10 @@ object PcLink {
     /** (Re)starts the connection to the active computer. */
     fun start() {
         loop?.cancel()
+        if (active?.id != downloadDevice) {
+            downloadJob?.cancel()
+            _downloads.value = PcDownloadStatus()
+        }
         _state.value = null; _online.value = false; _queue.value = -1 to emptyList(); _library.value = emptyList()
         val d = active ?: return
         host = d.hosts.firstOrNull().orEmpty()
@@ -173,6 +185,7 @@ object PcLink {
                     }
                     if (st.libRev != libRev) runCatching { get<LibReply>(dev, "library") }.getOrNull()?.let { _library.value = it.playlists; libRev = st.libRev }
                     if (st.handoff != 0L && st.handoff != Store.s.lastHandoff) takeHandoff(dev)
+                    if (st.downloads && st.transfer > 0L) startDownloads(dev, host, st.transfer)
                 } catch (e: LinkError) {
                     _online.value = false
                     delay(15_000) // unpaired on the computer: nothing to do but wait for a new pairing
@@ -231,6 +244,43 @@ object PcLink {
             _took.value = ho.id
         }
         runCatching { post(d, h, buildJsonObject { put("act", "taken"); put("v", ho.id) }) }
+    }
+
+    /** "Receive new downloads": asks the PC for its downloads catalog and takes what this phone lacks. */
+    fun receiveNewDownloads() {
+        val device = active ?: return
+        if (!_online.value || _state.value?.downloads != true) return
+        startDownloads(device, host, 0)
+    }
+
+    @Synchronized
+    private fun startDownloads(device: Device, address: String, transfer: Long) {
+        // a transfer the PC announced is tried once; a failed one waits for the button
+        if (downloadJob?.isActive == true || (transfer != 0L && attemptedTransfer == (device.id to transfer))) return
+        if (transfer > 0) attemptedTransfer = device.id to transfer
+        downloadDevice = device.id
+        _downloads.value = PcDownloadStatus(running = true)
+        downloadJob = scope.launch {
+            try {
+                val report = receiveDownloads(device,
+                    request = { path -> files.newCall(req(device, address, path).build()).execute() },
+                    acknowledge = { id ->
+                        val payload = buildJsonObject { put("id", id) }.toString().toRequestBody(json)
+                        files.newCall(req(device, address, "downloads/received").post(payload).build()).execute().use {
+                            if (!it.isSuccessful) throw java.io.IOException("PC receipt HTTP ${it.code}")
+                        }
+                    },
+                    progress = { if (active?.id == device.id) _downloads.value = it },
+                )
+                if (active?.id == device.id) _downloads.value = report
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (active?.id == device.id) {
+                    _downloads.value = _downloads.value.copy(running = false, completed = true, connectionError = true)
+                }
+            }
+        }
     }
 
     private fun post(d: Device, h: String, body: JsonObject) {

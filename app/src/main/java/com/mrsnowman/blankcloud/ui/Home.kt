@@ -103,7 +103,8 @@ fun HomeTab() {
     val set by Store.settings.collectAsState()
     val list = Ui.openList
     val folder = Ui.openFolder
-    val key = when { !set.localMode && list != null -> "l$list"; set.localMode && folder != null -> "f" + folder.path; else -> if (set.localMode) "home-local" else "home" }
+    // a playlist opens in both modes: "Playlists from PC" live in the local one
+    val key = when { list != null -> "l$list"; set.localMode && folder != null -> "f" + folder.path; else -> if (set.localMode) "home-local" else "home" }
     androidx.compose.animation.AnimatedContent(key, transitionSpec = {
         val dir = if (targetState.startsWith("home")) -1 else 1
         (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(240)) { it / 6 * dir } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240))) togetherWith
@@ -343,6 +344,8 @@ fun SearchTab() {
 private fun LocalHome() {
     val p = pal
     val rev by Local.rev.collectAsState()
+    val library by Store.library.collectAsState()
+    val pcLists = library.playlists.withIndex().filter { it.value.origin.startsWith(Store.PC_PLAYLIST) }
     var granted by remember { mutableStateOf(Local.hasMediaPermission()) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     val own = remember(rev) { Local.ownFolders() }
@@ -357,6 +360,10 @@ private fun LocalHome() {
                 onLong = if (f.name != Local.DOWNLOADS) ({ del = f }) else null) { Ui.openFolder = f }
         }
         item { RowItem(Icons.Rounded.CreateNewFolder, S("l.newFolder"), tint = p.a) { newF = true } }
+        if (pcLists.isNotEmpty()) item { Section(S("pc.savedLists")) }
+        itemsIndexed(pcLists) { _, (index, list) ->
+            RowItem(Icons.Rounded.Computer, list.name, S("tracks", list.tracks.size), tint = p.a) { Ui.openList = index }
+        }
         item { Section(S("l.onDevice")) }
         if (!granted) item {
             T(S("l.permText"), Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = p.dim, size = 13.sp, lines = 4)

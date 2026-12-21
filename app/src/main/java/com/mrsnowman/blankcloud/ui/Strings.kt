@@ -147,6 +147,13 @@ private val strings: Map<String, List<String>> = mapOf(
     "l.moved" to t("Перемещено в «%s»", "Переміщено до «%s»", "Moved to \"%s\""),
     // pc link
     "pc.title" to t("Компьютеры", "Комп'ютери", "Computers"),
+    "pc.savedLists" to t("Плейлисты с ПК", "Плейлисти з ПК", "Playlists from PC"),
+    "pc.receive" to t("Получить новые загрузки", "Отримати нові завантаження", "Receive new downloads"),
+    "pc.receiving" to t("Проверяю загрузки на ПК…", "Перевіряю завантаження на ПК…", "Checking downloads on the PC…"),
+    "pc.receiveProgress" to t("Перенос треков %d/%d", "Перенесення треків %d/%d", "Transferring tracks %d/%d"),
+    "pc.receiveError" to t("Перенос прервался. Нажми «Получить новые загрузки», чтобы продолжить.", "Перенесення перервано. Натисни «Отримати нові завантаження», щоб продовжити.", "Transfer interrupted. Tap Receive new downloads to continue."),
+    "pc.receiveNone" to t("Все загрузки уже на телефоне", "Усі завантаження вже на телефоні", "All downloads are already on this phone"),
+    "pc.receiveDone" to t("Получено треков %d · плейлистов %d · ошибок %d", "Отримано треків %d · плейлистів %d · помилок %d", "Received %d tracks · %d playlists · %d failed"),
     "pc.none" to t("Компьютер не подключён", "Комп'ютер не підключено", "No computer connected"),
     "pc.noneText" to t("Открой BlankCloud на ПК → Настройки (Z) → «Привязать телефон» и отсканируй код.", "Відкрий BlankCloud на ПК → Налаштування (Z) → «Прив'язати телефон» і відскануй код.", "Open BlankCloud on the PC → Settings (Z) → \"Link phone\" and scan the code."),
     "pc.how" to t(

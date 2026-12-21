@@ -73,6 +73,7 @@ fun PcTab() {
     val st by PcLink.state.collectAsState()
     val online by PcLink.online.collectAsState()
     val queue by PcLink.queue.collectAsState()
+    val downloads by PcLink.downloads.collectAsState()
     var devices by remember { mutableStateOf(false) }
     var browse by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
@@ -99,6 +100,21 @@ fun PcTab() {
             IconBtn(Icons.Rounded.LibraryMusic, desc = S("pc.browse")) { browse = true }
         }
         val s = st
+        // the PC's downloads come over Wi-Fi: on their own when the PC sends them (U), or by this button
+        if (s?.downloads == true) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                if (online && !downloads.running) BigButton(S("pc.receive"), onClick = PcLink::receiveNewDownloads)
+                val message = when {
+                    downloads.running && downloads.total == 0 -> S("pc.receiving")
+                    downloads.running -> S("pc.receiveProgress", downloads.done, downloads.total)
+                    downloads.connectionError -> S("pc.receiveError")
+                    downloads.completed && downloads.received == 0 && downloads.playlists == 0 && downloads.failed == 0 -> S("pc.receiveNone")
+                    downloads.completed -> S("pc.receiveDone", downloads.received, downloads.playlists, downloads.failed)
+                    else -> ""
+                }
+                if (message.isNotEmpty()) T(message, color = p.dim, size = 12.sp, lines = 2)
+            }
+        }
         if (s == null) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 CircularProgressIndicator(color = p.a); Spacer(Modifier.height(14.dp)); T(S("pc.waiting"), color = p.dim)
