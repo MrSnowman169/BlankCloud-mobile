@@ -238,7 +238,7 @@ private val strings: Map<String, List<String>> = mapOf(
     "set.liveNote" to t("Обложка прыгает под бит", "Обкладинка стрибає під біт", "The cover jumps to the beat"),
     "th.adapted" to t("адаптивная", "адаптивна", "adaptive"),
     "th.custom" to t("своя", "своя", "custom"),
-    "th.adaptedNote" to t("Цвета берутся с обложки трека, который играет", "Кольори беруться з обкладинки треку, який грає", "The colors come from the cover of the playing track"),
+    "th.adaptedNote" to t("Цвет берётся из случайного места обложки, для каждого трека свой — даже на одном альбоме — и плавно перетекает", "Колір береться з випадкового місця обкладинки, для кожного треку свій — навіть на одному альбомі — і плавно перетікає", "The color comes from a random spot of the cover, a new one for every track — even on one album — and flows smoothly"),
     "set.widgets" to t("Виджеты", "Віджети", "Widgets"),
     "wg.auto" to t("Авто", "Авто", "Auto"),
     "wg.style" to t("Стиль виджета", "Стиль віджета", "Widget style"),

@@ -139,10 +139,10 @@ fun AppRoot() {
     // "adapted": the colors of the cover of what plays; any change of colors flows instead of snapping
     val now by Player.state.collectAsState()
     val adapted = set.theme == "adapted"
-    val accent = adaptedAccent(now.track?.cover.orEmpty(), adapted)
+    val accent = adaptedAccent(now.track?.key.orEmpty(), now.track?.cover.orEmpty(), adapted)
     val base = if (adapted) autoTheme(accent.ifEmpty { set.accent }).copy(name = "adapted") else paletteOf(set.theme, set.accent)
     val style = Style.of(set.style)
-    BcTheme(animated(base, if (style.still) 0 else 700), style) { // Static: the new colors at once
+    BcTheme(animated(base, if (style.still) 0 else 900), style) { // a 0.9 s smoothstep fade, as on the PC; Static: the new colors at once
         Backdrop(Modifier.snowTouch()) {
             androidx.compose.animation.Crossfade(set.setupDone, label = "setup") { done -> if (!done) Onboarding() else Box(Modifier.fillMaxSize()) { Main() } }
             Toast()
@@ -306,7 +306,7 @@ private fun Main() {
                     k == 1 -> SearchTab()
                     k == 2 -> { // the remote wears the computer's theme and style
                         val st = pc
-                        if (st != null && st.theme.a.isNotEmpty()) BcTheme(animated(paletteOf(st.theme), if (Style.of(st.style).still) 0 else 700), Style.of(st.style)) { Backdrop { PcTab() } } else PcTab()
+                        if (st != null && st.theme.a.isNotEmpty()) BcTheme(animated(paletteOf(st.theme), if (Style.of(st.style).still) 0 else 900), Style.of(st.style)) { Backdrop { PcTab() } } else PcTab()
                     }
                     else -> SettingsTab()
                 }

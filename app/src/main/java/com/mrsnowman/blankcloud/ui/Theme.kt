@@ -115,6 +115,50 @@ fun autoTheme(accent: String): Palette {
 
 fun paletteOf(name: String, accent: String): Palette = themes.firstOrNull { it.name == name } ?: autoTheme(accent)
 
+private fun hueDist(a: Float, b: Float): Float { val d = abs(a - b); return min(d, 360f - d) }
+
+/**
+ * A random vivid spot of the cover, as on the desktop (adapt.go): a pixel that is neither grey
+ * nor too dark nor washed out, preferably 35°+ away from [prevHue] (so the next track of the same
+ * album takes another color of its cover), averaged with its like-colored 3×3 neighbours.
+ * Null when under 1 % of the cover qualifies. Returns the color and its hue.
+ */
+fun coverSpot(bmp: android.graphics.Bitmap, prevHue: Float, rnd: Random = Random.Default): Pair<String, Float>? {
+    val w = bmp.width; val h = bmp.height
+    val px = IntArray(w * h)
+    bmp.getPixels(px, 0, w, 0, 0, w, h)
+    val hue = FloatArray(px.size) { -1f }
+    val all = ArrayList<Int>(); val far = ArrayList<Int>()
+    val hsl = FloatArray(3)
+    for (i in px.indices) {
+        androidx.core.graphics.ColorUtils.colorToHSL(px[i], hsl)
+        if (hsl[1] < 0.28f || hsl[2] < 0.25f || hsl[2] > 0.85f) continue
+        hue[i] = hsl[0]
+        all += i
+        if (prevHue >= 0 && hueDist(hsl[0], prevHue) >= 35f) far += i
+    }
+    if (all.isEmpty() || all.size < px.size / 100) return null
+    val pool = if (far.isNotEmpty() && far.size >= px.size / 200) far else all // a stray pixel or two is no "other color"
+    val i = pool[rnd.nextInt(pool.size)]
+    val x = i % w; val y = i / w
+    var r = 0f; var g = 0f; var b = 0f; var k = 0
+    for (dy in -1..1) for (dx in -1..1) {
+        val nx = x + dx; val ny = y + dy
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue
+        val j = ny * w + nx
+        if (hue[j] < 0 || hueDist(hue[j], hue[i]) > 30f) continue // an edge must not muddy the color
+        r += (px[j] shr 16 and 255); g += (px[j] shr 8 and 255); b += (px[j] and 255); k++
+    }
+    return "#%02X%02X%02X".format((r / k).toInt(), (g / k).toInt(), (b / k).toInt()) to hue[i]
+}
+
+/** What the adapted theme shows now: the widgets take the same color as the app. */
+object Adapt {
+    @Volatile var key = ""     // the track
+    @Volatile var accent = ""
+    @Volatile var hue = -1f    // of the last spot (-1: none)
+}
+
 /** The cover's most prominent vivid color (hue histogram weighted by saturation), as on the desktop; grey covers give silver. */
 fun coverAccent(bmp: android.graphics.Bitmap): String {
     val bins = 24
@@ -136,26 +180,38 @@ fun coverAccent(bmp: android.graphics.Bitmap): String {
     return "#%02X%02X%02X".format((sr[best] / w[best]).toInt().coerceIn(0, 255), (sg[best] / w[best]).toInt().coerceIn(0, 255), (sb[best] / w[best]).toInt().coerceIn(0, 255))
 }
 
-/** The "adapted" theme: the accent of the playing track's cover (empty until one is read). */
+/**
+ * The "adapted" theme: a color from a random spot of the playing track's cover, a new one for
+ * every track (even on one album, whose tracks share the cover); grey covers give their most
+ * prominent color or silver. Empty until a cover is read.
+ */
 @Composable
-fun adaptedAccent(cover: String, on: Boolean): String {
+fun adaptedAccent(trackKey: String, cover: String, on: Boolean): String {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var accent by remember { androidx.compose.runtime.mutableStateOf("") }
-    LaunchedEffect(cover, on) {
+    var accent by remember { androidx.compose.runtime.mutableStateOf(Adapt.accent) }
+    LaunchedEffect(trackKey, cover, on) {
         if (!on || cover.isEmpty()) return@LaunchedEffect
+        if (Adapt.key == trackKey && Adapt.accent.isNotEmpty()) { accent = Adapt.accent; return@LaunchedEffect } // the same track: keep its color
         runCatching {
             val res = coil3.SingletonImageLoader.get(ctx).execute(coil3.request.ImageRequest.Builder(ctx).data(cover).size(48).allowHardware(false).build())
             val bmp = res.image?.toBitmap() ?: return@runCatching
-            accent = coverAccent(bmp)
+            val spot = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { coverSpot(bmp, Adapt.hue) }
+            val col = spot?.first ?: coverAccent(bmp)
+            Adapt.hue = spot?.second ?: -1f
+            Adapt.key = trackKey; Adapt.accent = col
+            accent = col
         }
     }
     return accent
 }
 
+/** smoothstep, as the desktop's color fade */
+private val Smooth = androidx.compose.animation.core.Easing { t -> t * t * (3 - 2 * t) }
+
 /** Every color of the palette flows to its new value: changing the theme or the track never snaps. */
 @Composable
-fun animated(p: Palette, ms: Int = 700): Palette {
-    @Composable fun c(x: Color) = androidx.compose.animation.animateColorAsState(x, androidx.compose.animation.core.tween(ms), label = "pal").value
+fun animated(p: Palette, ms: Int = 900): Palette {
+    @Composable fun c(x: Color) = androidx.compose.animation.animateColorAsState(x, androidx.compose.animation.core.tween(ms, easing = Smooth), label = "pal").value
     return Palette(p.name, c(p.a), c(p.b), c(p.c), c(p.text), c(p.dim), c(p.deep), c(p.play), c(p.bg))
 }
 
