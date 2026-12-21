@@ -43,6 +43,8 @@ private val notes: List<Pair<String, List<List<String>>>> = listOf(
             "Скачанное на ПК приходит по Wi-Fi: «Получить новые загрузки» и «Плейлисты с ПК»",
             "Ещё 5 тем с ПК (midnight, forest, ember, abyss, void) и стиль Static",
             "Адаптивная тема: цвет из случайного места обложки, свой для каждого трека",
+            "Стиль ASCII, как в консоли: рамки из символов, моноширинный шрифт, обложка пиксель-артом",
+            "Рекомендации на главной: «Для тебя» и «Может понравиться», как на ПК (выключаются в настройках)",
         ),
         listOf(
             "Версія 2.20, як на ПК",
@@ -50,6 +52,8 @@ private val notes: List<Pair<String, List<List<String>>>> = listOf(
             "Завантажене на ПК приходить по Wi-Fi: «Отримати нові завантаження» і «Плейлисти з ПК»",
             "Ще 5 тем з ПК (midnight, forest, ember, abyss, void) і стиль Static",
             "Адаптивна тема: колір із випадкового місця обкладинки, свій для кожного треку",
+            "Стиль ASCII, як у консолі: рамки із символів, моноширинний шрифт, обкладинка піксель-артом",
+            "Рекомендації на головній: «Для тебе» і «Може сподобатися», як на ПК (вимикаються в налаштуваннях)",
         ),
         listOf(
             "Version 2.20, as on the PC",
@@ -57,6 +61,8 @@ private val notes: List<Pair<String, List<List<String>>>> = listOf(
             "The PC's downloads come over Wi-Fi: Receive new downloads and Playlists from PC",
             "5 more themes from the PC (midnight, forest, ember, abyss, void) and the Static style",
             "Adapted theme: a color from a random spot of the cover, a new one for every track",
+            "The ASCII style, like the terminal: frames of characters, a monospace font, a pixel-art cover",
+            "Recommendations on the home screen: For you and You may like, as on the PC (off in the settings)",
         ),
     ),
     "1.08" to listOf(

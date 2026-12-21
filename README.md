@@ -49,7 +49,8 @@ No ads, no account, no telemetry. Android 8.0 and newer.
 - Your own playlists, **♥ Liked**, import **by link**, the total length of every playlist and album.
 - **Wave**: endless similar music from any track.
 - **Karaoke**: the line being sung is large and in the middle; a tap on a line jumps to it.
-- Any track can be **downloaded** — it appears in the Downloads folder.
+- Any track can be **downloaded** — it appears in the Downloads folder. A **whole playlist** downloads in one go: a queue of two tracks at a time, a progress bar, and downloaded tracks then play from the phone, without the internet.
+- **Recommendations** under your playlists, the same logic as on the desktop: **★ For you** — 20 tracks in the style of the last 20 you listened to, and **★ You may like** — 20 by artists new to you. They follow what you listen to (30 seconds or more) and refresh every 5 tracks; one switch in the settings turns them off together with the listening history.
 
 <a name="files"></a>
 ### 📂 Your own files
@@ -71,8 +72,8 @@ The switch at the top of the Music tab turns the app into a local player.
 <a name="look"></a>
 ### 🖼 Styles, themes, languages
 
-- Five **interface styles** — five different apps: Legacy, Retro, Cyberpunk, Zen, Cosmos.
-- **Themes**: chrome, aqua, sunset, mono, neon, custom (the accent color is picked on a palette) and **adaptive** — colors from the track's cover.
+- Seven **interface styles** — seven different apps: Legacy, **Static** (Legacy without motion: no transitions, no spinning cover), **ASCII** (like the terminal: frames of box characters, a monospace font, lists and buttons of the console version, the cover as turning pixel art, as `X` draws it on the desktop), Retro, Cyberpunk, Zen, Cosmos.
+- **Themes**: chrome, aqua, sunset, mono, neon, midnight, forest, ember, abyss, void, custom (the accent color is picked on a palette) and **adaptive** — the color of a random spot of the cover, new for every track, with a smooth fade; widgets take the same color.
 - **Home-screen widgets**: a wide one and one with a big cover. They stretch to any size and follow the app's style and colors, or keep their own (Interface → Widgets).
 - Settings in three sections: **Sound**, **Interface**, **Connection**. The version is at the bottom — tapping it turns on an easter egg.
 - Portrait and landscape; Русский, Українська, English.
@@ -88,6 +89,7 @@ The switch at the top of the Music tab turns the app into a local player.
 - **Karaoke station**: the phone shows the lyrics of what plays on the computer.
 - **Continue on the phone**: `h` on the computer moves the track with its position and queue. "Play on PC" in the track menu goes the other way.
 - **API keys and playlists** are copied from the computer; a playlist can be sent to the PC (needs BlankCloud 2.13).
+- **The computer's downloads come over Wi-Fi** (BlankCloud 2.20): "Receive new downloads" in the remote brings the audio files and their playlists; they appear in **Playlists from PC** in My files and play offline.
 - The phone remembers **any number of computers**.
 
 <p align="center"><img src="docs/karaoke-landscape.jpg" alt="Karaoke station: the phone shows the lyrics of what the computer plays" width="900"><br><sub>Karaoke station: the phone shows the lyrics of what the computer plays</sub></p>
@@ -122,6 +124,7 @@ Needs JDK 21 and the Android SDK (platform 36):
 
 ```sh
 ./gradlew :app:assembleDebug      # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:testDebugUnitTest  # unit tests (the recommendation engine)
 ```
 
 Kotlin + Jetpack Compose, Media3 / ExoPlayer, NewPipeExtractor, lyrics from LRCLIB.
