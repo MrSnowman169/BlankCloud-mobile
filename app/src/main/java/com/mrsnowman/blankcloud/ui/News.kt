@@ -36,6 +36,29 @@ import kotlinx.coroutines.launch
 
 /** What a release brought, very briefly: ru · uk · en. The newest first. */
 private val notes: List<Pair<String, List<List<String>>>> = listOf(
+    "2.20" to listOf(
+        listOf(
+            "Версия 2.20, как на ПК",
+            "Плейлист можно скачать на телефон целиком: очередь, прогресс, играет без сети",
+            "Скачанное на ПК приходит по Wi-Fi: «Получить новые загрузки» и «Плейлисты с ПК»",
+            "Ещё 5 тем с ПК (midnight, forest, ember, abyss, void) и стиль Static",
+            "Адаптивная тема: цвет из случайного места обложки, свой для каждого трека",
+        ),
+        listOf(
+            "Версія 2.20, як на ПК",
+            "Плейлист можна завантажити на телефон повністю: черга, прогрес, грає без мережі",
+            "Завантажене на ПК приходить по Wi-Fi: «Отримати нові завантаження» і «Плейлисти з ПК»",
+            "Ще 5 тем з ПК (midnight, forest, ember, abyss, void) і стиль Static",
+            "Адаптивна тема: колір із випадкового місця обкладинки, свій для кожного треку",
+        ),
+        listOf(
+            "Version 2.20, as on the PC",
+            "Download a whole playlist to the phone: a queue, progress, plays offline",
+            "The PC's downloads come over Wi-Fi: Receive new downloads and Playlists from PC",
+            "5 more themes from the PC (midnight, forest, ember, abyss, void) and the Static style",
+            "Adapted theme: a color from a random spot of the cover, a new one for every track",
+        ),
+    ),
     "1.08" to listOf(
         listOf(
             "Виджеты на рабочий стол: широкий и с большой обложкой, тянутся под любой размер",
