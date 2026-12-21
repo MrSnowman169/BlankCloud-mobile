@@ -255,6 +255,7 @@ private val strings: Map<String, List<String>> = mapOf(
     "set.theme" to t("Тема", "Тема", "Theme"),
     "set.accent" to t("Свой акцентный цвет", "Свій акцентний колір", "Your accent color"),
     "set.lang" to t("Язык", "Мова", "Language"),
+    "set.asciiNote" to t("ASCII: интерфейс как в консоли — рамки из символов, моноширинный шрифт, обложка пиксель-артом, как по X на ПК", "ASCII: інтерфейс як у консолі — рамки із символів, моноширинний шрифт, обкладинка піксель-артом, як по X на ПК", "ASCII: the interface of the terminal — frames of characters, a monospace font, the cover as pixel art, like X on the PC"),
     "set.staticNote" to t("Static: как Legacy, но двигается только визуализатор — без анимаций, обложка не крутится, цвета меняются сразу", "Static: як Legacy, але рухається лише візуалізатор — без анімацій, обкладинка не крутиться, кольори змінюються одразу", "Static: like Legacy, but nothing moves but the visualizer — no animations, the cover stays still, colors change at once"),
     "set.pcNote" to t("В режиме пульта тема и стиль берутся с компьютера", "У режимі пульта тема й стиль беруться з комп'ютера", "In remote mode the theme and the style come from the computer"),
     "set.keys" to t("Ключи API", "Ключі API", "API keys"),

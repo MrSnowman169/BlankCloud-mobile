@@ -120,6 +120,8 @@ private fun CoverCore(url: String, playing: Boolean, modifier: Modifier = Modifi
     val s = sty
     val click = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     when (s) {
+        // pixel art, as the desktop draws it with X: a card of colored blocks turning while it plays
+        Style.Ascii -> PixelCover(url, playing, modifier.aspectRatio(1f).then(click))
         Style.Legacy, Style.Static -> {
             val deg = rememberSpin(playing)
             Box(modifier.aspectRatio(1f).clip(CircleShape).then(click).rotate(deg), contentAlignment = Alignment.Center) {
@@ -240,6 +242,7 @@ private fun CoverCore(url: String, playing: Boolean, modifier: Modifier = Modifi
 @Composable
 fun Thumb(url: String, size: Dp = 46.dp, round: Boolean = false) {
     val s = sty
+    if (s == Style.Ascii) { PixelThumb(url, size); return }
     val shape = if (round) CircleShape else when (s) { Style.Zen, Style.Cosmos -> CircleShape; Style.Cyber -> CutCornerShape(topEnd = 8.dp, bottomStart = 8.dp); Style.Retro -> RoundedCornerShape(0.dp); else -> RoundedCornerShape(6.dp) }
     Art(url, Modifier.size(size).clip(shape))
 }
@@ -250,6 +253,7 @@ fun SeekBar(pos: Double, dur: Double, modifier: Modifier = Modifier, onSeek: (Do
     val p = pal
     val s = sty
     var drag by remember { mutableStateOf<Float?>(null) }
+    val tm = androidx.compose.ui.text.rememberTextMeasurer()
     val frac = drag ?: if (dur > 0) (pos / dur).toFloat().coerceIn(0f, 1f) else 0f
     Canvas(
         modifier.fillMaxWidth().height(28.dp)
@@ -264,6 +268,7 @@ fun SeekBar(pos: Double, dur: Double, modifier: Modifier = Modifier, onSeek: (Do
         val cy = size.height / 2
         val x = size.width * frac
         when (s) {
+            Style.Ascii -> drawAsciiBar(tm, frac, p.a, p.dim.copy(alpha = 0.6f), 14.sp) // ██████░░░░░
             Style.Cyber -> { // a segmented charge bar
                 val n = 40; val gap = 2.dp.toPx(); val w = (size.width - gap * (n - 1)) / n
                 for (k in 0 until n) drawRect(if (k / n.toFloat() < frac) (if (k % 10 == 9) cyberYellow else p.a) else p.deep, Offset(k * (w + gap), cy - 5.dp.toPx()), Size(w, 10.dp.toPx()))

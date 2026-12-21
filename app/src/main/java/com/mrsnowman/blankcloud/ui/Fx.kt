@@ -106,7 +106,7 @@ fun Visualizer(lv: Levels, kind: String, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         lv.tick
         val n = Spectrum.BANDS
-        val gap = if (s == Style.Retro) 4.dp.toPx() else 3.dp.toPx()
+        val gap = if (s == Style.Retro || s == Style.Ascii) 4.dp.toPx() else 3.dp.toPx()
         val w = (size.width - gap * (n - 1)) / n
         fun col(i: Int) = when (s) {
             Style.Cyber -> if (lv.bands[i] > 0.82f) cyberYellow else lerp(p.a, cyberMagenta, i / n.toFloat())
@@ -147,7 +147,7 @@ fun Visualizer(lv: Levels, kind: String, modifier: Modifier = Modifier) {
             "bars" -> for (i in 0 until n) {
                 val h = max(2.dp.toPx(), size.height * lv.bands[i])
                 when (s) {
-                    Style.Retro -> { // stacked blocks, like a hi-fi display
+                    Style.Retro, Style.Ascii -> { // stacked blocks, like a hi-fi display
                         val blocks = (h / (5.dp.toPx())).toInt().coerceAtLeast(1)
                         for (k in 0 until blocks) drawRect(if (k * 5.dp.toPx() > size.height * 0.75f) p.play else col(i), Offset(i * (w + gap), size.height - (k + 1) * 5.dp.toPx()), Size(w, 3.5.dp.toPx()))
                     }

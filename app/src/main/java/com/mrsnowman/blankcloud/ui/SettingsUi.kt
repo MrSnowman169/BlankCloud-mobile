@@ -208,6 +208,18 @@ private fun StyleCard(st: Style, on: Boolean, modifier: Modifier = Modifier, onC
                     drawRoundRect(p.c, Offset(w * 0.26f, h * 0.14f), Size(w * 0.48f, w * 0.48f), androidx.compose.ui.geometry.CornerRadius(8f))
                     for (k in 0..6) drawRect(p.a, Offset(w * (0.16f + k * 0.1f), h * (0.74f - (k * 37 % 5) * 0.025f)), Size(w * 0.06f, h * (0.08f + (k * 37 % 5) * 0.025f)))
                 }
+                Style.Ascii -> { // a framed terminal: a pixel cover and lines of text
+                    val sw = 1.5f
+                    drawRect(p.dim, Offset(w * 0.06f, h * 0.05f), Size(w * 0.88f, h * 0.90f), style = Stroke(sw))
+                    drawRect(p.dim, Offset(w * 0.09f, h * 0.075f), Size(w * 0.82f, h * 0.85f), style = Stroke(sw))
+                    val n = 8; val cs = w * 0.44f / n
+                    for (y in 0 until n) for (x in 0 until n) {
+                        val f = ((x * 3 + y * 5) % 7) / 7f
+                        drawRect(lerp(lerp(p.c, p.a, f), p.b, (y / n.toFloat()) * 0.6f), Offset(w * 0.28f + x * cs, h * 0.13f + y * cs), Size(cs, cs))
+                    }
+                    for (k in 0..2) drawRect(if (k == 0) p.a else p.dim, Offset(w * 0.16f, h * (0.62f + k * 0.09f)), Size(w * (0.62f - k * 0.12f), h * 0.04f))
+                    for (k in 0..9) drawRect(if (k < 6) p.a else p.dim.copy(alpha = 0.5f), Offset(w * (0.16f + k * 0.068f), h * 0.86f), Size(w * 0.05f, h * 0.035f))
+                }
                 Style.Retro -> {
                     drawRect(p.a, Offset(w * 0.08f, h * 0.08f), Size(w * 0.84f, h * 0.13f))
                     for (k in 0..3) drawRect(if (k == 1) p.text else p.dim, Offset(w * 0.12f, h * (0.30f + k * 0.11f)), Size(w * (if (k == 1) 0.76f else 0.55f), h * 0.05f))
@@ -269,13 +281,15 @@ private fun LookPage() {
             }
         }
         Group(S("set.style")) {
-            // six styles: two rows of three, so the pictures stay readable
-            Style.entries.chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // seven styles: rows of four, so the pictures stay readable
+            Style.entries.chunked(4).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { s -> StyleCard(s, s.id == set.style, Modifier.weight(1f)) { Store.update { it.copy(style = s.id) } } }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
             if (set.style == Style.Static.id) T(S("set.staticNote"), color = p.dim, size = 12.sp, lines = 3)
+            if (set.style == Style.Ascii.id) T(S("set.asciiNote"), color = p.dim, size = 12.sp, lines = 3)
             T(S("set.pcNote"), color = p.dim, size = 12.sp, lines = 3)
         }
         Group(S("set.viz")) {

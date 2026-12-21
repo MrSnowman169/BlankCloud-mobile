@@ -219,20 +219,20 @@ fun paletteOf(t: PcTheme): Palette = Palette(t.name, hex(t.a), hex(t.b), hex(t.c
 
 /** Interface style: the same as on the desktop. A style is shapes, type, frames, backdrop and the cover's form. */
 enum class Style(val id: String, val title: String) {
-    Legacy("legacy", "Legacy"), Static("static", "Static"), Retro("retro", "Retro"), Cyber("cyber", "Cyberpunk"), Zen("zen", "Zen"), Cosmos("cosmos", "Cosmos");
+    Legacy("legacy", "Legacy"), Static("static", "Static"), Ascii("ascii", "ASCII"), Retro("retro", "Retro"), Cyber("cyber", "Cyberpunk"), Zen("zen", "Zen"), Cosmos("cosmos", "Cosmos");
 
     /** Static looks like Legacy, only nothing moves but the visualizer (as on the desktop). */
     val still: Boolean get() = this == Static
     /** the style the screens are drawn in */
     val look: Style get() = if (this == Static) Legacy else this
 
-    val mono: Boolean get() = this == Retro || this == Cyber || this == Legacy
+    val mono: Boolean get() = this == Retro || this == Cyber || this == Legacy || this == Ascii
     val font: FontFamily get() = if (mono) FontFamily.Monospace else if (this == Zen) FontFamily.Serif else FontFamily.SansSerif
     val upper: Boolean get() = this == Retro || this == Cyber
     val shape: Shape
         get() = when (this) {
             Legacy, Static -> RoundedCornerShape(10.dp)
-            Retro -> RoundedCornerShape(0.dp)
+            Retro, Ascii -> RoundedCornerShape(0.dp)
             Cyber -> CutCornerShape(topStart = 0.dp, topEnd = 14.dp, bottomEnd = 0.dp, bottomStart = 14.dp)
             Zen -> RoundedCornerShape(2.dp)
             Cosmos -> RoundedCornerShape(22.dp)
@@ -240,7 +240,7 @@ enum class Style(val id: String, val title: String) {
     val btnShape: Shape
         get() = when (this) {
             Legacy, Static -> RoundedCornerShape(8.dp)
-            Retro -> RoundedCornerShape(0.dp)
+            Retro, Ascii -> RoundedCornerShape(0.dp)
             Cyber -> CutCornerShape(topEnd = 8.dp, bottomStart = 8.dp)
             Zen, Cosmos -> CircleShape
         }
@@ -305,6 +305,7 @@ fun Panel(modifier: Modifier = Modifier, focused: Boolean = false, pad: PaddingV
             drawLine(col, Offset(size.width, size.height), Offset(size.width, size.height - l), w * 2)
         }
         Style.Zen -> modifier
+        Style.Ascii -> modifier.asciiBox(edge, double = focused).padding(horizontal = 6.dp, vertical = 8.dp) // ┌─┐ around it, room for the frame inside
         Style.Cosmos -> modifier.clip(s.shape).background(p.panel.copy(alpha = 0.5f)).border(1.dp, edge.copy(alpha = 0.7f), s.shape)
     }
     Box(m.padding(pad), content = content)
@@ -343,6 +344,10 @@ fun IconBtn(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 44.dp, 
                 .clip(CircleShape).background(if (filled) Brush.linearGradient(listOf(p.a, p.b)) else androidx.compose.ui.graphics.SolidColor(if (on) p.a.copy(alpha = 0.2f) else Color.Transparent))
             ink = if (filled) p.bg else if (on) p.a else tint
         }
+        Style.Ascii -> { // a key of the terminal: [▶], inverted when it is the main one
+            m = base.background(if (filled) p.a else if (on) p.a.copy(alpha = 0.16f) else Color.Transparent).asciiBrackets(if (filled) p.bg else if (on) p.a else p.dim, (size.value * 0.36f).sp)
+            ink = if (filled) p.bg else if (on) p.a else tint
+        }
         Style.Legacy, Style.Static -> {
             m = base.clip(s.btnShape).background(if (filled) p.a else if (on) p.a.copy(alpha = 0.18f) else Color.Transparent)
                 .then(if (on) Modifier.border(1.dp, p.a.copy(alpha = 0.6f), s.btnShape) else Modifier)
@@ -350,7 +355,7 @@ fun IconBtn(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 44.dp, 
         }
     }
     Box(m.clickable(src, ripple(), onClick = onClick), contentAlignment = Alignment.Center) {
-        androidx.compose.animation.Crossfade(icon, animationSpec = androidx.compose.animation.core.tween(160), label = "icon") { ic -> Icon(ic, desc, Modifier.size(size * 0.52f), tint = ink) }
+        androidx.compose.animation.Crossfade(icon, animationSpec = androidx.compose.animation.core.tween(160), label = "icon") { ic -> Icon(ic, desc, Modifier.size(size * (if (s == Style.Ascii) 0.42f else 0.52f)), tint = ink) }
     }
 }
 
@@ -375,6 +380,7 @@ fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> 
     Box(modifier.fillMaxSize().background(p.bg)) {
         Canvas(Modifier.fillMaxSize()) {
             when (s) {
+                Style.Ascii -> drawRect(lerp(p.bg, p.deep, 0.12f)) // a plain terminal
                 Style.Legacy, Style.Static -> drawRect(Brush.verticalGradient(listOf(lerp(p.bg, p.c, 0.16f), p.bg, p.bg)))
                 Style.Retro -> {
                     drawRect(lerp(p.bg, p.c, 0.08f))

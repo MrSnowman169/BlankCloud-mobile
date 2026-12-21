@@ -68,7 +68,7 @@ object WidgetArt {
 
         fun coverShape(r: RectF): Path = when (st) {
             Style.Legacy, Style.Static -> if (wide) oval(r) else Path().apply { addRect(r, Path.Direction.CW) }
-            Style.Retro -> Path().apply { addRect(r, Path.Direction.CW) }
+            Style.Retro, Style.Ascii -> Path().apply { addRect(r, Path.Direction.CW) }
             Style.Cyber -> cut(r, min(r.height(), r.width()) * 0.14f)
             Style.Zen, Style.Cosmos -> oval(r)
         }
@@ -112,7 +112,7 @@ object WidgetArt {
         /** What frames the cover in the style. */
         fun coverFrame(r: RectF) {
             when (st) {
-                Style.Retro -> c.drawRect(r, line(p.line.i(), 1.5f * d))
+                Style.Retro, Style.Ascii -> c.drawRect(r, line(p.line.i(), 1.5f * d))
                 Style.Cyber -> {
                     c.drawPath(coverShape(r), line(p.a.i(0.8f), 1.5f * d))
                     val l = r.width() * 0.18f
@@ -135,7 +135,7 @@ object WidgetArt {
         fun body(shape: Path, all: RectF) {
             when (st) {
                 Style.Legacy, Style.Static -> c.drawPath(shape, fill(panel.i()))
-                Style.Retro -> {
+                Style.Retro, Style.Ascii -> {
                     c.drawPath(shape, fill(panel.i()))
                     var y = 0f; fill(Color.Black.i(0.16f)); while (y < h) { c.drawRect(0f, y, w, y + 1.5f * d, pt); y += 3f * d }
                     for (k in 0..1) { val q = RectF(all).apply { inset(d + k * 3 * d, d + k * 3 * d) }; c.drawRect(q, line(p.line.i(), 1.4f * d)) }
@@ -240,7 +240,7 @@ object WidgetArt {
                     c.drawCircle(x, y, r * 1.55f, shade(RadialGradient(x, y, r * 1.55f, intArrayOf(p.a.i(0.5f), p.a.i(0.42f), p.a.i(0f)), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)))
                     c.drawCircle(x, y, r, fill(p.a.i()))
                 }
-                Style.Retro -> {
+                Style.Retro, Style.Ascii -> {
                     c.drawRect(q, fill(p.a.i()))
                     line(Color.White.i(0.35f), 2 * d).strokeCap = Paint.Cap.BUTT; c.drawLine(q.left, q.top, q.right, q.top, pt); c.drawLine(q.left, q.top, q.left, q.bottom, pt)
                     line(Color.Black.i(0.55f), 2 * d).strokeCap = Paint.Cap.BUTT; c.drawLine(q.left, q.bottom, q.right, q.bottom, pt); c.drawLine(q.right, q.top, q.right, q.bottom, pt)
@@ -307,7 +307,7 @@ object WidgetArt {
             val tw = x1 - x0
             val fs = (h * 0.165f).coerceIn(11 * d, 24 * d)
             val ty = h * if (legacy) 0.205f else 0.22f
-            text(s.title, x0, ty, if (legacy) w - h * 0.2f - x0 else tw, font(fs, ink, st == Style.Retro || st == Style.Cyber))
+            text(s.title, x0, ty, if (legacy) w - h * 0.2f - x0 else tw, font(fs, ink, (st == Style.Retro || st == Style.Ascii) || st == Style.Cyber))
             val ry = ty + fs * 0.85f
             rule(x0 - 6 * d, x1 + if (legacy) h * 0.1f else 0f, ry)
             drift(x0, x0 + tw * 0.8f, ry, 4 * d)
@@ -349,17 +349,17 @@ object WidgetArt {
                 body(shape, all)
                 val pad = 12 * d
                 val box = RectF(pad, pad, w - pad, top - 2 * d)
-                val r = if (st == Style.Retro || st == Style.Cyber) box
+                val r = if ((st == Style.Retro || st == Style.Ascii) || st == Style.Cyber) box
                 else { val sz = min(box.width(), box.height()) - 6 * d; RectF(box.centerX() - sz / 2, box.centerY() - sz / 2, box.centerX() + sz / 2, box.centerY() + sz / 2) }
                 cover(r); coverFrame(r)
                 if (r === box) drift(r.left, r.right, r.bottom + 1, 5 * d)
             }
             val inset = if (legacy) max(14 * d, w * 0.1f) else 16 * d
             val tw = w - 2 * inset
-            val center = !legacy && st != Style.Retro && st != Style.Cyber
+            val center = !legacy && st != Style.Retro && st != Style.Ascii && st != Style.Cyber
             val fs = min(w * 0.078f, panelH * 0.135f).coerceIn(11 * d, 24 * d)
             val fs2 = fs * 0.76f
-            val ft = font(fs, ink, st == Style.Retro || st == Style.Cyber)
+            val ft = font(fs, ink, (st == Style.Retro || st == Style.Ascii) || st == Style.Cyber)
             val two = panelH > 128 * d && (s.artist.isEmpty() || ft.measureText(say(s.title)) > tw)
             var y = top + panelH * 0.045f + 2 * d
             y += block(s.title, inset, y, tw, ft, if (two) 2 else 1, center)
@@ -381,7 +381,7 @@ object WidgetArt {
         fun Paint.blendMode() { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR) }
 
         fun art(z: RectF, five: Boolean, round: Float, roundTop: Boolean): Art {
-            if (st == Style.Retro) { // the tube's lines over everything, faintly
+            if ((st == Style.Retro || st == Style.Ascii)) { // the tube's lines over everything, faintly
                 var y = 0f; fill(Color.Black.i(0.10f)); while (y < h) { c.drawRect(0f, y, w, y + 1.2f * d, pt); y += 3f * d }
             }
             return Art(bmp, z, five, round, roundTop)

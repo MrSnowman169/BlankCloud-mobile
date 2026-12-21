@@ -87,6 +87,14 @@ private val pill = RoundedCornerShape(50)
 fun Header(title: String, onBack: (() -> Unit)? = null, logo: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     val p = pal
     when (sty) {
+        Style.Ascii -> Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 6.dp, top = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) T("[←]", Modifier.clickable(onClick = onBack).padding(horizontal = 6.dp, vertical = 8.dp), color = p.a, size = 16.sp, bold = true)
+                T((if (logo) "░▒▓ " else if (onBack == null) "> " else " ") + title, Modifier.weight(1f).padding(vertical = 8.dp), color = p.a, size = 19.sp, bold = true)
+                actions()
+            }
+            Box(Modifier.fillMaxWidth().height(12.dp).asciiRule(p.line, "═"))
+        }
         Style.Retro -> Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).background(p.a).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) T("[←]", Modifier.clickable(onClick = onBack).padding(8.dp), color = p.bg, size = 15.sp, bold = true)
             if (logo) { Spacer(Modifier.width(6.dp)); AppLogo(26.dp) }
@@ -139,6 +147,10 @@ fun Header(title: String, onBack: (() -> Unit)? = null, logo: Boolean = false, a
 fun Section(title: String) {
     val p = pal
     when (sty) {
+        Style.Ascii -> Row(Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            T("──┤ ", color = p.dim, size = 13.sp); T(title, color = p.b, size = 13.sp, bold = true); T(" ├", color = p.dim, size = 13.sp)
+            Box(Modifier.weight(1f).height(16.dp).asciiRule(p.dim, size = 13.sp))
+        }
         Style.Retro -> T("══ ${title.uppercase()} ══", Modifier.padding(start = 12.dp, top = 14.dp, bottom = 4.dp), color = p.b, size = 13.sp, bold = true)
         Style.Cyber -> Row(Modifier.padding(start = 14.dp, top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(8.dp).background(cyberYellow)); Spacer(Modifier.width(8.dp)); T(title.uppercase(), color = p.a, size = 12.sp, bold = true, spacing = 2.sp)
@@ -158,6 +170,11 @@ fun RowItem(icon: ImageVector, title: String, sub: String = "", tint: Color = pa
     val src = remember { MutableInteractionSource() }
     val click = Modifier.combinedClickable(src, ripple(), onClick = onClick, onLongClick = onLong)
     when (s) {
+        Style.Ascii -> Row(Modifier.fillMaxWidth().then(click).padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            T(">", color = tint, size = 15.sp, bold = true); Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) { T(title, size = 15.sp); if (sub.isNotEmpty()) T(sub, color = p.dim, size = 12.sp) }
+            trailing?.invoke()
+        }
         Style.Retro -> Row(Modifier.fillMaxWidth().then(click).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             T("►", color = tint, size = 13.sp); Spacer(Modifier.width(10.dp))
             T(title.uppercase(), Modifier.weight(1f), size = 15.sp)
@@ -201,6 +218,10 @@ fun BigButton(text: String, modifier: Modifier = Modifier, primary: Boolean = fa
     val ink: Color
     val box: Modifier
     when (s) {
+        Style.Ascii -> { // a framed key; the main one is inverted
+            ink = if (primary) p.bg else p.text
+            box = m.background(if (primary) p.a else Color.Transparent).asciiBox(if (primary) p.bg else p.dim, double = primary)
+        }
         Style.Retro -> { // a button with a hard shadow, as drawn in text mode
             ink = if (primary) p.bg else p.text
             box = m.padding(end = 4.dp, bottom = 4.dp).drawBehind { drawRect(Color.Black.copy(alpha = 0.7f), Offset(4.dp.toPx(), 4.dp.toPx()), size) }.background(if (primary) p.a else p.deep).border(1.5.dp, if (primary) p.text else p.dim)
@@ -224,7 +245,7 @@ fun BigButton(text: String, modifier: Modifier = Modifier, primary: Boolean = fa
         }
     }
     Row(box.clickable(src, ripple(), onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null && s != Style.Zen && s != Style.Retro) { Icon(icon, null, Modifier.size(22.dp), tint = if (primary) ink else p.a); Spacer(Modifier.width(10.dp)) }
+        if (icon != null && s != Style.Zen && s != Style.Retro && s != Style.Ascii) { Icon(icon, null, Modifier.size(22.dp), tint = if (primary) ink else p.a); Spacer(Modifier.width(10.dp)) }
         T(if (s == Style.Retro) "[ $text ]" else if (s == Style.Zen) text.lowercase() else text, color = ink, size = 16.sp, bold = primary && s != Style.Zen, upper = true, lines = 2, align = TextAlign.Center,
             spacing = if (s == Style.Zen) 2.sp else androidx.compose.ui.unit.TextUnit.Unspecified)
     }
@@ -237,6 +258,11 @@ fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -
     val s = sty
     val bg by animateColorAsState(if (on) (if (s == Style.Cyber) cyberYellow else p.a) else if (s == Style.Zen) Color.Transparent else p.panel, label = "chip")
     val shape = when (s) { Style.Retro -> RoundedCornerShape(0.dp); Style.Cyber -> CutCornerShape(topEnd = 8.dp, bottomStart = 8.dp); Style.Legacy, Style.Static -> RoundedCornerShape(8.dp); else -> pill }
+    if (s == Style.Ascii) { // [ text ], inverted when chosen
+        T("[$text]", modifier.background(if (on) p.a else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 7.dp),
+            color = if (on) p.bg else p.dim, size = 13.sp, bold = on)
+        return
+    }
     val m = when (s) {
         Style.Zen -> modifier.clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp)
         Style.Retro -> modifier.background(bg).border(1.dp, if (on) p.text else p.dim).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp)
@@ -272,6 +298,9 @@ fun NavBar(rail: Boolean) {
         val dot = i == 2 && online
         val tint by animateColorAsState(if (on) (if (s == Style.Cyber) cyberYellow else p.a) else p.dim, label = "tab")
         when (s) {
+            Style.Ascii -> Box(m.background(if (on) p.a else Color.Transparent).clickable { go(i) }.padding(vertical = 12.dp, horizontal = 2.dp), contentAlignment = Alignment.Center) {
+                T("${i + 1}:" + S(key) + if (dot) "•" else "", color = if (on) p.bg else p.dim, size = 12.sp, bold = on)
+            }
             Style.Retro -> Box(m.background(if (on) p.a else Color.Transparent).clickable { go(i) }.padding(vertical = 10.dp, horizontal = 2.dp), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     T("F${i + 1}${if (dot) "•" else ""}", color = if (on) p.bg else p.b, size = 17.sp, bold = true)
@@ -306,6 +335,7 @@ fun NavBar(rail: Boolean) {
     }
 
     val bg = when (s) {
+        Style.Ascii -> Modifier.background(lerp(p.bg, p.deep, 0.12f)).then(if (rail) Modifier else Modifier.asciiTopRule(p.line))
         Style.Retro -> Modifier.background(p.deep).drawBehind { drawLine(p.dim, Offset(0f, 0f), Offset(if (rail) 0f else size.width, if (rail) size.height else 0f), 2.dp.toPx()) }
         Style.Cyber -> Modifier.background(p.bg.copy(alpha = 0.92f)).drawBehind { drawLine(p.a.copy(alpha = 0.6f), Offset(0f, 0f), Offset(if (rail) 0f else size.width, if (rail) size.height else 0f), 1.dp.toPx()) }
         Style.Zen -> Modifier.padding(horizontal = if (rail) 0.dp else 10.dp)
@@ -339,6 +369,17 @@ fun MiniPlayer() {
         IconBtn(Icons.Rounded.SkipNext, size = 40.dp, onClick = { Player.next() })
     }
     when (s) {
+        Style.Ascii -> Column(Modifier.fillMaxWidth().snowy().background(lerp(p.bg, p.deep, 0.12f)).asciiTopRule(p.line).then(open)) {
+            Row(Modifier.padding(start = 10.dp, end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                PixelThumb(t.cover, 40.dp); Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    T((if (st.playing) "▶ " else "‖ ") + title, color = p.play, size = 14.sp, bold = true)
+                    T(sub, color = p.dim, size = 12.sp)
+                }
+                Buttons()
+            }
+            AsciiBar(frac, Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp).height(16.dp), 11.sp)
+        }
         Style.Retro -> Column(Modifier.fillMaxWidth().snowy().background(p.deep).then(open).drawBehind { drawLine(p.dim, Offset(0f, 0f), Offset(size.width, 0f), 2.dp.toPx()) }.padding(horizontal = 10.dp, vertical = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -413,9 +454,24 @@ fun TrackRow(t: Track, index: Int = -1, current: Boolean = false, sub: String? =
     @Composable
     fun More() {
         if (page) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(22.dp), tint = p.dim)
-        else if (onMore != null) IconBtn(Icons.Rounded.MoreVert, size = 36.dp, tint = if (s == Style.Retro && current) p.bg else p.dim, onClick = onMore)
+        else if (onMore != null) IconBtn(Icons.Rounded.MoreVert, size = 36.dp, tint = if ((s == Style.Retro || s == Style.Ascii) && current) p.bg else p.dim, onClick = onMore)
     }
     when (s) {
+        Style.Ascii -> { // a line of the terminal's list: the cursor line is inverted
+            val ink = if (current) p.bg else p.text
+            Row(base.background(if (current) p.a else Color.Transparent).then(click).padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                T(if (current) "▶" else if (page) "+" else " ", Modifier.width(16.dp), color = ink, size = 13.sp, bold = true)
+                if (index >= 0 && !page) { T("%02d".format(index + 1), color = if (current) p.bg else p.dim, size = 13.sp); Spacer(Modifier.width(8.dp)) }
+                if (page) { PixelThumb(t.cover, 36.dp); Spacer(Modifier.width(10.dp)) }
+                Column(Modifier.weight(1f)) {
+                    T(title, color = ink, size = 14.sp, bold = current || page)
+                    if (under.isNotEmpty()) T(under, color = if (current) p.bg else p.dim, size = 12.sp)
+                }
+                if (tag != null && !page) { T("[${tag.first}]", color = if (current) p.bg else tag.second, size = 11.sp); Spacer(Modifier.width(6.dp)) }
+                T(dur, color = if (current) p.bg else p.dim, size = 12.sp)
+                More()
+            }
+        }
         Style.Retro -> { // text mode: a number, the name, the time; the playing line is inverted
             val ink = if (current) p.bg else p.text
             Row(base.background(if (current) p.a else Color.Transparent).then(click).padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
