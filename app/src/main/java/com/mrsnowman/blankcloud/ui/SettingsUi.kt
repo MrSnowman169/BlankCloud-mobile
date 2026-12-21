@@ -304,6 +304,7 @@ private fun LookPage() {
             if (!st.playing) T(S("set.vizNote"), Modifier.padding(top = 6.dp), color = p.dim, size = 12.sp, lines = 2)
             Spacer(Modifier.height(6.dp))
             SwitchRow(S("set.live"), S("set.liveNote"), set.liveCover) { v -> Store.update { it.copy(liveCover = v) } }
+            SwitchRow(S("set.recs"), S("set.recsNote"), set.recs) { v -> Store.update { it.copy(recs = v) }; if (v) com.mrsnowman.blankcloud.player.Recs.refresh() else com.mrsnowman.blankcloud.player.Recs.off() }
         }
     }
     if (edit) ColorDialog(set.accent, { edit = false }) { v -> edit = false; Store.update { it.copy(accent = v, theme = "custom") } }

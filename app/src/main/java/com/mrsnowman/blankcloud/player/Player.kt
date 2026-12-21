@@ -128,6 +128,8 @@ object Player {
         val s = Store.s
         _state.value = _state.value.copy(shuffle = s.shuffle, repeat = s.repeat)
         applyModes()
+        // the recommendations follow what you listened to: 30 s of a track, or to its end
+        scope.launch { while (true) { kotlinx.coroutines.delay(1000); listenTick() } }
         // binding a controller keeps the service (notification, background) alive with the player
         controller = MediaController.Builder(app, SessionToken(app, ComponentName(app, PlaybackService::class.java))).buildAsync()
     }
@@ -145,6 +147,23 @@ object Player {
             MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist)
                 .setArtworkUri(t.cover.takeIf { it.isNotEmpty() }?.let(Uri::parse)).build()
         ).build()
+    }
+
+    private var heardKey = ""      // the item whose playing time is counted
+    private var heardSec = 0       // seconds of it played
+    private var heardDone = false  // already went into the history
+
+    private fun listenTick() {
+        if (exo.mediaItemCount == 0) return
+        val key = exo.currentMediaItem?.mediaId.orEmpty()
+        if (key != heardKey) { heardKey = key; heardSec = 0; heardDone = false }
+        if (heardDone || !exo.isPlaying) return
+        heardSec++
+        val dur = duration
+        if (heardSec >= com.mrsnowman.blankcloud.data.RecEngine.MIN_PLAY || (dur > 0 && position >= dur - 1.5)) {
+            heardDone = true
+            (byKey[key] ?: _state.value.track)?.let(Recs::listened)
+        }
     }
 
     private fun sync() {

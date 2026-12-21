@@ -74,6 +74,7 @@ data class Settings(
     val widgetStyle: String = "auto",       // the home-screen widgets: auto (as in the app) or a style id
     val widgetTheme: String = "auto",       // the same for their colors
     val seenVersion: String = "",           // the version whose "what's new" window was shown
+    val recs: Boolean = true,               // recommendations on the home screen (and the listening history they need)
 )
 
 val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true; isLenient = true; explicitNulls = false }

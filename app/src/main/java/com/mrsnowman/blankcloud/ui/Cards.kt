@@ -134,7 +134,7 @@ fun LikedHero(pl: Playlist, onMenu: () -> Unit, onPlay: () -> Unit, onOpen: () -
 
 /** A square playlist card: its covers as a mosaic, the name, how much is inside. */
 @Composable
-fun PlaylistCard(pl: Playlist, index: Int, modifier: Modifier = Modifier, onMenu: () -> Unit, onOpen: () -> Unit) {
+fun PlaylistCard(pl: Playlist, index: Int, modifier: Modifier = Modifier, onMenu: (() -> Unit)?, onOpen: () -> Unit) {
     val p = pal
     val s = sty
     val covers = remember(pl.tracks.size, pl.name) { pl.tracks.map { it.cover }.filter { it.isNotEmpty() }.distinct().take(4) }
@@ -161,7 +161,7 @@ fun PlaylistCard(pl: Playlist, index: Int, modifier: Modifier = Modifier, onMenu
                     T(pl.name, size = 15.sp, bold = true, upper = true)
                     T(listInfo(pl.tracks), color = p.dim, size = 12.sp, lines = 2)
                 }
-                IconBtn(Icons.Rounded.MoreVert, size = 32.dp, tint = p.dim, onClick = onMenu)
+                if (onMenu != null) IconBtn(Icons.Rounded.MoreVert, size = 32.dp, tint = p.dim, onClick = onMenu)
             }
         }
     }

@@ -77,6 +77,7 @@ import com.mrsnowman.blankcloud.net.Sources
 import com.mrsnowman.blankcloud.player.Folder
 import com.mrsnowman.blankcloud.player.Local
 import com.mrsnowman.blankcloud.player.Player
+import com.mrsnowman.blankcloud.player.Recs
 import kotlinx.coroutines.launch
 
 /** The switch between the two players: online sources and your own files. */
@@ -104,7 +105,8 @@ fun HomeTab() {
     val list = Ui.openList
     val folder = Ui.openFolder
     // a playlist opens in both modes: "Playlists from PC" live in the local one
-    val key = when { list != null -> "l$list"; set.localMode && folder != null -> "f" + folder.path; else -> if (set.localMode) "home-local" else "home" }
+    val rec = Ui.openRec
+    val key = when { list != null -> "l$list"; rec != null && !set.localMode -> "r$rec"; set.localMode && folder != null -> "f" + folder.path; else -> if (set.localMode) "home-local" else "home" }
     val noMove = still
     androidx.compose.animation.AnimatedContent(key, transitionSpec = {
         val dir = if (targetState.startsWith("home")) -1 else 1
@@ -114,6 +116,7 @@ fun HomeTab() {
         Column(Modifier.fillMaxSize()) {
             when {
                 k.startsWith("l") -> PlaylistView(k.drop(1).toIntOrNull() ?: 0)
+                k.startsWith("r") -> RecView(k.drop(1).toIntOrNull() ?: 0)
                 k.startsWith("f") -> (folder ?: remember { folder })?.let { FolderView(it) }
                 else -> {
                     Header("BlankCloud", logo = true)
@@ -161,6 +164,7 @@ private fun OnlineHome() {
     var del by remember { mutableStateOf<Int?>(null) }
     val liked = lib.playlists.firstOrNull()
     val rest = lib.playlists.drop(1)
+    val recsOn = Store.settings.collectAsState().value.recs
     LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 18.dp)) {
         if (liked != null) item {
             LikedHero(liked, onMenu = { del = 0 }, onPlay = { if (liked.tracks.isNotEmpty()) { Player.play(liked.tracks, 0, liked.name); Ui.player = true } else Ui.openList = 0 }) { Ui.openList = 0 }
@@ -187,6 +191,7 @@ private fun OnlineHome() {
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+        if (recsOn) item { RecsBlock() }
     }
     if (newPl) InputDialog(S("lib.new"), S("name"), "", { newPl = false }) { n -> newPl = false; Store.addList(Playlist(name = n)) }
     if (imp) InputDialog(S("lib.import"), S("lib.importHint"), "", { imp = false }) { link ->
@@ -200,6 +205,48 @@ private fun OnlineHome() {
         }
     }
     del?.let { i -> PlaylistMenu(i) { del = null } }
+}
+
+/** The two recommendation lists under the playlists, as on the desktop: "★ For you" and "★ You may like". */
+@Composable
+private fun RecsBlock() {
+    val p = pal
+    val r by Recs.lists.collectAsState()
+    val loading by Recs.loading.collectAsState()
+    Section(S("rec.title"))
+    if (r.empty) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+            if (loading) { CircularProgressIndicator(Modifier.size(16.dp), color = p.a, strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)) }
+            T(S(if (loading) "rec.loading" else "rec.empty"), color = p.dim, size = 13.sp, lines = 3, align = TextAlign.Center)
+        }
+        return
+    }
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        listOf(r.similar, r.fresh).forEachIndexed { k, tracks ->
+            if (tracks.isEmpty()) Spacer(Modifier.weight(1f))
+            else PlaylistCard(Playlist(name = recName(k), tracks = tracks), 8 + k, Modifier.weight(1f), onMenu = null) { Ui.openRec = k }
+        }
+    }
+}
+
+private fun recName(k: Int) = "★ " + S(if (k == 0) "rec.forYou" else "rec.mayLike")
+
+/** A recommendation list: play it, shuffle it, add its tracks anywhere; it cannot be edited. */
+@Composable
+private fun RecView(k: Int) {
+    val r by Recs.lists.collectAsState()
+    val st by Player.state.collectAsState()
+    val tracks = if (k == 0) r.similar else r.fresh
+    val name = recName(k)
+    Header(name, onBack = { Ui.openRec = null })
+    T(listInfo(tracks) + " · " + S("rec.readOnly"), Modifier.padding(horizontal = if (sty == Style.Zen) 28.dp else 16.dp), color = pal.dim, size = 12.sp, lines = 2)
+    ListActions(tracks, name)
+    if (tracks.isEmpty()) Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) { T(S("rec.empty"), color = pal.dim, lines = 4, align = TextAlign.Center) }
+    LazyColumn(Modifier.fillMaxSize()) {
+        itemsIndexed(tracks, key = { i, t -> "$i${t.key}" }) { i, t ->
+            TrackRow(t, i, current = st.track?.key == t.key, onMore = { Ui.menu = MenuReq(t, all = tracks, index = i, name = name) }) { tapTrack(tracks, i, name) }
+        }
+    }
 }
 
 @Composable

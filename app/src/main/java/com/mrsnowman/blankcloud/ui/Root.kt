@@ -100,6 +100,7 @@ object Ui {
     var eq by mutableStateOf(false)
     var openList by mutableStateOf<Int?>(null)
     var openFolder by mutableStateOf<Folder?>(null)
+    var openRec by mutableStateOf<Int?>(null)     // a recommendation list: 0 "For you", 1 "You may like"
     var menu by mutableStateOf<MenuReq?>(null)
     var toast by mutableStateOf("")
     var toastN by mutableIntStateOf(0)
@@ -279,7 +280,7 @@ fun PickDialog(title: String, items: List<String>, onDismiss: () -> Unit, onPick
 @Composable
 private fun Main() {
     val pc by PcLink.state.collectAsState()
-    BackHandler(Ui.player || Ui.karaoke || Ui.queue || Ui.eq || Ui.browse.isNotEmpty() || Ui.openList != null || Ui.openFolder != null || (Ui.tab == 3 && Ui.setPage.isNotEmpty())) {
+    BackHandler(Ui.player || Ui.karaoke || Ui.queue || Ui.eq || Ui.browse.isNotEmpty() || Ui.openList != null || Ui.openRec != null || Ui.openFolder != null || (Ui.tab == 3 && Ui.setPage.isNotEmpty())) {
         when {
             Ui.eq -> Ui.eq = false
             Ui.queue -> Ui.queue = false
@@ -288,6 +289,7 @@ private fun Main() {
             Ui.tab == 3 && Ui.setPage.isNotEmpty() -> Ui.setPage = if (Ui.setPage == "widgets") "look" else ""
             Ui.browse.isNotEmpty() && Ui.tab <= 1 -> Ui.browse.removeLastOrNull()
             Ui.openList != null -> Ui.openList = null
+            Ui.openRec != null -> Ui.openRec = null
             else -> Ui.openFolder = null
         }
     }

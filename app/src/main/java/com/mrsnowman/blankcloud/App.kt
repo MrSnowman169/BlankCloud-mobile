@@ -13,6 +13,7 @@ class App : Application() {
         Local.init(this)
         Player.init(this)
         PcLink.init(this)
+        com.mrsnowman.blankcloud.player.Recs.init(this)
         com.mrsnowman.blankcloud.widget.Widgets.init(this)
     }
 }
