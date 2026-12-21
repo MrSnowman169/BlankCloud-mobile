@@ -208,6 +208,44 @@ private fun ListActions(tracks: List<Track>, name: String) {
     }
 }
 
+/** "Download the playlist": the whole list goes to the phone, two tracks at a time, with a bar. */
+@Composable
+private fun ListDownload(tracks: List<Track>, name: String) {
+    val p = pal
+    val rev by Local.rev.collectAsState()
+    val batches by Local.batches.collectAsState()
+    val jobs by Local.jobs.collectAsState()
+    val online = tracks.filter { it.kind.isEmpty() && !it.isLocal }.distinctBy { it.key }
+    if (online.isEmpty()) return
+    val saved = remember(rev, online) { online.count { Local.isSaved(it) } }
+    val b = batches[name]
+    if (b != null && !b.finished) {
+        // the running tracks count by their own progress, so the bar moves inside a long track too
+        val partial = online.sumOf { (jobs[it.key] ?: 0f).toDouble() }.toFloat()
+        val frac = ((b.done + partial) / b.total.coerceAtLeast(1)).coerceIn(0f, 1f)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            T(S("pl.downloading", b.done, b.total), color = p.dim, size = 12.sp)
+            Spacer(Modifier.height(5.dp))
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(2.dp)).background(p.panel)) {
+                Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(p.play))
+            }
+        }
+    } else if (saved >= online.size) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Download, null, Modifier.size(16.dp), tint = p.play); Spacer(Modifier.width(6.dp))
+            T(S("pl.allSaved"), color = p.dim, size = 12.sp)
+        }
+    } else {
+        Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            BigButton(if (saved > 0) S("pl.downloadRest", online.size - saved) else S("pl.download"), icon = Icons.Rounded.Download) {
+                Local.downloadAll(tracks, name) { r ->
+                    Ui.say(if (r.failed > 0) S("pl.downloadPart", r.done - r.failed, r.total) else S("pl.downloadDone", name))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun PlaylistView(i: Int) {
     val lib by Store.library.collectAsState()
@@ -218,6 +256,7 @@ private fun PlaylistView(i: Int) {
     if (menu) PlaylistMenu(i) { menu = false }
     T(listInfo(pl.tracks), Modifier.padding(horizontal = if (sty == Style.Zen) 28.dp else 16.dp), color = pal.dim, size = 12.sp)
     ListActions(pl.tracks, pl.name)
+    ListDownload(pl.tracks, pl.name)
     if (pl.tracks.isEmpty()) Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) { T(S("lib.emptyList"), color = pal.dim, lines = 4, align = TextAlign.Center) }
     LazyColumn(Modifier.fillMaxSize()) {
         itemsIndexed(pl.tracks, key = { k, t -> "$k${t.key}" }) { k, t ->
@@ -391,7 +430,9 @@ fun TrackMenu(m: MenuReq) {
             if (!t.isLocal) {
                 RowItem(Icons.Rounded.Waves, S("m.wave")) { Player.toggleWave(t); if (!Player.state.value.wave) Player.toggleWave(t); close() }
                 val job = jobs[t.key]
-                RowItem(Icons.Rounded.Download, if (job != null) S("m.downloading", (job * 100).toInt()) else S("m.download"), tint = p.play) {
+                val saved = remember(t.key) { Local.isSaved(t) }
+                if (saved) RowItem(Icons.Rounded.Download, S("m.saved"), tint = p.play) { close() }
+                else RowItem(Icons.Rounded.Download, if (job != null) S("m.downloading", (job * 100).toInt()) else S("m.download"), tint = p.play) {
                     if (job == null) Local.download(t) { ok -> Ui.say(S(if (ok) "m.downloaded" else "m.downloadFail", t.title)) }
                     close()
                 }

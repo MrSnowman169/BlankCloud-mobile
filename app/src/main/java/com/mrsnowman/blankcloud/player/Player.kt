@@ -114,7 +114,7 @@ object Player {
             override fun onPlayerError(error: PlaybackException) {
                 val t = _state.value.track
                 // an expired or refused link: ask for a fresh one once, then skip the track
-                if (t != null && !t.isLocal && retried != t.key) {
+                if (t != null && !t.isLocal && retried != t.key && Local.savedFile(t) == null) {
                     retried = t.key
                     val i = exo.currentMediaItemIndex
                     exo.replaceMediaItem(i, item(t)) // picks up a changed stream kind
@@ -134,8 +134,14 @@ object Player {
 
     private fun item(t: Track): MediaItem {
         byKey[t.key] = t
-        val uri = if (t.isLocal) Uri.parse(t.url) else Uri.Builder().scheme("https").authority(HOST).appendQueryParameter("k", t.key).build()
-        return MediaItem.Builder().setMediaId(t.key).setUri(uri).setMimeType(if (isHls(t)) androidx.media3.common.MimeTypes.APPLICATION_M3U8 else null).setMediaMetadata(
+        // a downloaded track plays from its file, from any playlist, with or without the internet
+        val saved = if (t.isLocal) null else Local.savedFile(t)
+        val uri = when {
+            t.isLocal -> Uri.parse(t.url)
+            saved != null -> Uri.fromFile(saved)
+            else -> Uri.Builder().scheme("https").authority(HOST).appendQueryParameter("k", t.key).build()
+        }
+        return MediaItem.Builder().setMediaId(t.key).setUri(uri).setMimeType(if (saved == null && isHls(t)) androidx.media3.common.MimeTypes.APPLICATION_M3U8 else null).setMediaMetadata(
             MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist)
                 .setArtworkUri(t.cover.takeIf { it.isNotEmpty() }?.let(Uri::parse)).build()
         ).build()

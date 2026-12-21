@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -26,7 +27,13 @@ import java.io.File
 data class Folder(val name: String, val path: String, val own: Boolean, val count: Int)
 
 @Serializable
-private data class Meta(val title: String = "", val artist: String = "", val duration: Int = 0, val cover: String = "", val mtime: Long = 0, val info: String = "")
+private data class Meta(val title: String = "", val artist: String = "", val duration: Int = 0, val cover: String = "", val mtime: Long = 0, val info: String = "",
+                        val src: String = "") // the online track (its key) this file was downloaded from
+
+/** A playlist being downloaded: how far it got. */
+data class Batch(val name: String, val total: Int, val done: Int = 0, val failed: Int = 0, val skipped: Int = 0) {
+    val finished: Boolean get() = done >= total
+}
 
 /**
  * The local player: your own files, no internet needed.
@@ -40,7 +47,7 @@ object Local {
     lateinit var root: File
         private set
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var index = HashMap<String, Meta>()
+    private val index = java.util.concurrent.ConcurrentHashMap<String, Meta>()
     private val exts = setOf("flac", "wav", "ogg", "oga", "opus", "mp3", "m4a", "aac", "webm", "mka", "aiff", "aif", "wv", "ape", "alac", "mp4", "3gp", "amr", "mid")
 
     const val DOWNLOADS = "Downloads"
@@ -49,6 +56,10 @@ object Local {
     val rev: StateFlow<Int> = _rev
     private val _jobs = MutableStateFlow<Map<String, Float>>(emptyMap()) // downloads in progress: track key → 0…1
     val jobs: StateFlow<Map<String, Float>> = _jobs
+    private val _batches = MutableStateFlow<Map<String, Batch>>(emptyMap()) // playlists being downloaded, by name
+    val batches: StateFlow<Map<String, Batch>> = _batches
+    // two downloads at a time, in the order they were asked for (the semaphore is fair)
+    private val slots = kotlinx.coroutines.sync.Semaphore(2)
 
     fun init(ctx: Context) {
         if (::app.isInitialized) return
@@ -56,12 +67,12 @@ object Local {
         root = app.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: File(app.filesDir, "Music")
         File(root, DOWNLOADS).mkdirs()
         runCatching {
-            index = HashMap(JSON.decodeFromString(MapSerializer(String.serializer(), Meta.serializer()), File(app.filesDir, "local.json").readText()))
+            index.putAll(JSON.decodeFromString(MapSerializer(String.serializer(), Meta.serializer()), File(app.filesDir, "local.json").readText()))
         }
     }
 
-    private fun saveIndex() = runCatching {
-        File(app.filesDir, "local.json").writeText(JSON.encodeToString(MapSerializer(String.serializer(), Meta.serializer()), index))
+    @Synchronized private fun saveIndex() = runCatching {
+        File(app.filesDir, "local.json").writeText(JSON.encodeToString(MapSerializer(String.serializer(), Meta.serializer()), index.toMap()))
     }
 
     private fun isAudio(f: File) = f.isFile && f.extension.lowercase() in exts
@@ -141,7 +152,7 @@ object Local {
             val kbps = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull()?.div(1000)
             val info = listOfNotNull(file.extension.uppercase(), rate?.let { "%.1f kHz".format(it / 1000.0).replace(".0 ", " ") }, bits?.let { "$it bit" },
                 kbps?.takeIf { it > 0 }?.let { "$it kbps" }).joinToString(" · ")
-            Meta(title, artist, dur.takeIf { it > 0 } ?: old?.duration ?: 0, cover, file.lastModified(), info)
+            Meta(title, artist, dur.takeIf { it > 0 } ?: old?.duration ?: 0, cover, file.lastModified(), info, src = old?.src.orEmpty())
         } catch (e: Exception) {
             (old ?: Meta()).copy(mtime = file.lastModified(), info = file.extension.uppercase())
         } finally {
@@ -199,19 +210,58 @@ object Local {
         return ok
     }
 
+    /** The downloaded file of an online track, null when it is not downloaded (or the file is gone). */
+    fun savedFile(t: Track): File? {
+        if (t.isLocal || t.kind.isNotEmpty()) return null
+        val path = index.entries.firstOrNull { it.value.src == t.key }?.key ?: return null
+        return File(path).takeIf { it.isFile }
+    }
+
+    fun isSaved(t: Track) = savedFile(t) != null
+
+    /**
+     * Downloads a whole playlist: its tracks queue up in their order, two at a time;
+     * what is already downloaded (or downloading) is skipped. Progress is in [batches].
+     */
+    fun downloadAll(tracks: List<Track>, name: String, done: (Batch) -> Unit = {}) {
+        val todo = tracks.filter { it.kind.isEmpty() && !it.isLocal }.distinctBy { it.key }
+        if (todo.isEmpty() || _batches.value[name]?.finished == false) return
+        val fresh = todo.filter { !isSaved(it) && !_jobs.value.containsKey(it.key) }
+        _batches.update { it + (name to Batch(name, todo.size, done = todo.size - fresh.size, skipped = todo.size - fresh.size)) }
+        if (fresh.isEmpty()) { finishBatch(name, done); return }
+        for (t in fresh) download(t) { ok ->
+            _batches.update { all -> all[name]?.let { b -> all + (name to b.copy(done = b.done + 1, failed = b.failed + if (ok) 0 else 1)) } ?: all }
+            if (_batches.value[name]?.finished == true) finishBatch(name, done)
+        }
+    }
+
+    private fun finishBatch(name: String, done: (Batch) -> Unit) {
+        val b = _batches.value[name] ?: return
+        done(b)
+        io.launch { kotlinx.coroutines.delay(4000); _batches.update { it - name } } // the bar stays a moment
+    }
+
     /** Saves an online track into Downloads, in the best quality the source gives, without re-encoding. */
     fun download(t: Track, done: (Boolean) -> Unit = {}) {
         if (t.isLocal || _jobs.value.containsKey(t.key)) return
-        _jobs.value = _jobs.value + (t.key to 0f)
+        if (isSaved(t)) { done(true); return } // never twice
+        _jobs.update { it + (t.key to 0f) } // 0 while it waits for one of the two slots
         io.launch {
             var ok = false
             var out: File? = null
+            slots.acquire()
             try {
                 val s = Sources.stream(t, fresh = true, forFile = true)
                 val dir = File(root, DOWNLOADS).apply { mkdirs() }
                 val ext = if (s.ext == "m3u8") "m4a" else s.ext
-                out = free(dir, safe(t.display) + "." + ext)
-                val part = File(out.absolutePath + ".part")
+                // two downloads at once: the name is taken together with its .part file
+                val (target, part) = synchronized(this@Local) {
+                    var n = 1
+                    var f: File
+                    do { f = File(dir, safe(t.display) + (if (n > 1) " ($n)" else "") + "." + ext); n++ } while (f.exists() || File(f.absolutePath + ".part").exists())
+                    f to File(f.absolutePath + ".part").also { it.createNewFile() }
+                }
+                out = target
                 if (s.hls) {
                     // a playlist of segments: MP3 pieces are joined into one file as they are
                     val base = okhttp3.HttpUrl.Builder().scheme("https").host("x").build()
@@ -227,7 +277,7 @@ object Local {
                                 if (!r.isSuccessful) throw java.io.IOException("HTTP ${r.code}")
                                 r.body!!.byteStream().copyTo(o)
                             }
-                            _jobs.value = _jobs.value + (t.key to ((k + 1f) / list.size))
+                            _jobs.update { it + (t.key to ((k + 1f) / list.size)) }
                         }
                     }
                 } else {
@@ -248,7 +298,7 @@ object Local {
                             }
                             if (n <= 0) break
                             got += n
-                            if (total > 0) _jobs.value = _jobs.value + (t.key to (got.toFloat() / total))
+                            if (total > 0) _jobs.update { it + (t.key to (got.toFloat() / total)) }
                             if (total < 0 && n < step) break
                         }
                     }
@@ -264,14 +314,16 @@ object Local {
                 }
                 val base = readMeta(out, null)
                 index[out.absolutePath] = base.copy(title = t.title, artist = t.artist, duration = base.duration.takeIf { it > 0 } ?: t.duration, cover = cover,
-                    info = listOf(ext.uppercase(), if (s.bitrate > 0) "${s.bitrate} kbps" else "").filter { it.isNotEmpty() }.joinToString(" · "))
+                    info = listOf(ext.uppercase(), if (s.bitrate > 0) "${s.bitrate} kbps" else "").filter { it.isNotEmpty() }.joinToString(" · "), src = t.key)
                 saveIndex()
                 ok = true
             } catch (e: Exception) {
                 out?.let { File(it.absolutePath + ".part").delete() }
+            } finally {
+                slots.release()
             }
-            _jobs.value = _jobs.value - t.key
-            _rev.value++
+            _jobs.update { it - t.key }
+            _rev.update { it + 1 }
             withContext(Dispatchers.Main) { done(ok) }
         }
     }
