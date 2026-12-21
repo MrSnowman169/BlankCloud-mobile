@@ -255,6 +255,7 @@ private val strings: Map<String, List<String>> = mapOf(
     "set.theme" to t("Тема", "Тема", "Theme"),
     "set.accent" to t("Свой акцентный цвет", "Свій акцентний колір", "Your accent color"),
     "set.lang" to t("Язык", "Мова", "Language"),
+    "set.staticNote" to t("Static: как Legacy, но двигается только визуализатор — без анимаций, обложка не крутится, цвета меняются сразу", "Static: як Legacy, але рухається лише візуалізатор — без анімацій, обкладинка не крутиться, кольори змінюються одразу", "Static: like Legacy, but nothing moves but the visualizer — no animations, the cover stays still, colors change at once"),
     "set.pcNote" to t("В режиме пульта тема и стиль берутся с компьютера", "У режимі пульта тема й стиль беруться з комп'ютера", "In remote mode the theme and the style come from the computer"),
     "set.keys" to t("Ключи API", "Ключі API", "API keys"),
     "set.yt" to t("YouTube API key", "YouTube API key", "YouTube API key"),

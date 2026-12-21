@@ -1,5 +1,6 @@
 package com.mrsnowman.blankcloud.ui
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -82,6 +83,13 @@ val themes: List<Palette> = listOf(
     Palette("sunset", rgb(255, 180, 140), rgb(255, 140, 180), rgb(170, 120, 200), hex("#F2E6E8"), hex("#8A7680"), hex("#3A2E35"), hex("#FFD98C")),
     Palette("mono", rgb(225, 225, 225), rgb(160, 160, 160), rgb(95, 95, 95), hex("#E0E0E0"), hex("#7A7A7A"), hex("#333333"), hex("#FFFFFF")),
     Palette("neon", rgb(0, 255, 240), rgb(255, 60, 220), rgb(60, 124, 255), hex("#C8D2E6"), hex("#5A6488"), hex("#2A2F55"), hex("#B4FF3C")),
+    // darker, quieter palettes (desktop 2.15): muted accents and deep panels
+    Palette("midnight", rgb(120, 160, 240), rgb(170, 140, 240), rgb(60, 70, 110), hex("#C4CBE8"), hex("#5A6290"), hex("#1C2033"), hex("#9AD7A0")),
+    Palette("forest", rgb(120, 200, 140), rgb(200, 190, 110), rgb(60, 100, 70), hex("#D3DCCB"), hex("#5E6E5A"), hex("#1D2620"), hex("#E8C872")),
+    Palette("ember", rgb(240, 140, 80), rgb(220, 100, 100), rgb(120, 60, 50), hex("#E8D8CC"), hex("#7A6058"), hex("#2A1C18"), hex("#F4D06F")),
+    Palette("abyss", rgb(70, 200, 200), rgb(90, 140, 225), rgb(30, 80, 100), hex("#C8E0E4"), hex("#4E6E78"), hex("#10242A"), hex("#7FE3B0")),
+    // for pure black (OLED) screens: bright accents, almost black panels
+    Palette("void", rgb(200, 130, 255), rgb(90, 220, 255), rgb(80, 60, 120), hex("#E6E6F0"), hex("#5C5C70"), hex("#16161E"), hex("#5CFFB0"), bg = Color(0xFF000000)),
 )
 
 private fun hsl(h: Float, s: Float, l: Float): Color = Color.hsl(((h % 360f) + 360f) % 360f, s.coerceIn(0f, 1f), l.coerceIn(0f, 1f))
@@ -153,16 +161,21 @@ fun animated(p: Palette, ms: Int = 700): Palette {
 
 fun paletteOf(t: PcTheme): Palette = Palette(t.name, hex(t.a), hex(t.b), hex(t.c), hex(t.text), hex(t.dim), hex(t.deep), hex(t.play))
 
-/** Interface style: the same five as on the desktop. A style is shapes, type, frames, backdrop and the cover's form. */
+/** Interface style: the same as on the desktop. A style is shapes, type, frames, backdrop and the cover's form. */
 enum class Style(val id: String, val title: String) {
-    Legacy("legacy", "Legacy"), Retro("retro", "Retro"), Cyber("cyber", "Cyberpunk"), Zen("zen", "Zen"), Cosmos("cosmos", "Cosmos");
+    Legacy("legacy", "Legacy"), Static("static", "Static"), Retro("retro", "Retro"), Cyber("cyber", "Cyberpunk"), Zen("zen", "Zen"), Cosmos("cosmos", "Cosmos");
+
+    /** Static looks like Legacy, only nothing moves but the visualizer (as on the desktop). */
+    val still: Boolean get() = this == Static
+    /** the style the screens are drawn in */
+    val look: Style get() = if (this == Static) Legacy else this
 
     val mono: Boolean get() = this == Retro || this == Cyber || this == Legacy
     val font: FontFamily get() = if (mono) FontFamily.Monospace else if (this == Zen) FontFamily.Serif else FontFamily.SansSerif
     val upper: Boolean get() = this == Retro || this == Cyber
     val shape: Shape
         get() = when (this) {
-            Legacy -> RoundedCornerShape(10.dp)
+            Legacy, Static -> RoundedCornerShape(10.dp)
             Retro -> RoundedCornerShape(0.dp)
             Cyber -> CutCornerShape(topStart = 0.dp, topEnd = 14.dp, bottomEnd = 0.dp, bottomStart = 14.dp)
             Zen -> RoundedCornerShape(2.dp)
@@ -170,7 +183,7 @@ enum class Style(val id: String, val title: String) {
         }
     val btnShape: Shape
         get() = when (this) {
-            Legacy -> RoundedCornerShape(8.dp)
+            Legacy, Static -> RoundedCornerShape(8.dp)
             Retro -> RoundedCornerShape(0.dp)
             Cyber -> CutCornerShape(topEnd = 8.dp, bottomStart = 8.dp)
             Zen, Cosmos -> CircleShape
@@ -184,14 +197,21 @@ val cyberMagenta = Color(0xFFFF006E)
 
 val LocalPalette = staticCompositionLocalOf { themes[0] }
 val LocalStyle = staticCompositionLocalOf { Style.Legacy }
+val LocalStill = staticCompositionLocalOf { false }
 
 val pal: Palette @Composable get() = LocalPalette.current
 val sty: Style @Composable get() = LocalStyle.current
+/** the Static style: no transitions, no spinning or jumping cover, no color fades, no press bounce */
+val still: Boolean @Composable get() = LocalStill.current
 
 @Composable
 fun BcTheme(p: Palette, s: Style, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalPalette provides p, LocalStyle provides s, LocalContentColor provides p.text, content = content)
+    CompositionLocalProvider(LocalPalette provides p, LocalStyle provides s.look, LocalStill provides s.still, LocalContentColor provides p.text, content = content)
 }
+
+/** A screen-change transition, or none at all in the Static style. */
+fun <S> androidx.compose.animation.AnimatedContentTransitionScope<S>.maybe(still: Boolean, t: androidx.compose.animation.ContentTransform): androidx.compose.animation.ContentTransform =
+    if (still) androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None else t
 
 /** Text in the style's typeface. */
 @Composable
@@ -215,7 +235,7 @@ fun Panel(modifier: Modifier = Modifier, focused: Boolean = false, pad: PaddingV
     val s = sty
     val edge = if (focused) p.b else p.line
     val m = when (s) {
-        Style.Legacy -> modifier.clip(s.shape).background(p.panel).border(1.dp, edge, s.shape)
+        Style.Legacy, Style.Static -> modifier.clip(s.shape).background(p.panel).border(1.dp, edge, s.shape)
         Style.Retro -> modifier.background(p.panel).drawBehind {
             val w = 1.5.dp.toPx(); val g = 3.dp.toPx()
             drawRect(edge, style = Stroke(w))
@@ -267,7 +287,7 @@ fun IconBtn(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 44.dp, 
                 .clip(CircleShape).background(if (filled) Brush.linearGradient(listOf(p.a, p.b)) else androidx.compose.ui.graphics.SolidColor(if (on) p.a.copy(alpha = 0.2f) else Color.Transparent))
             ink = if (filled) p.bg else if (on) p.a else tint
         }
-        Style.Legacy -> {
+        Style.Legacy, Style.Static -> {
             m = base.clip(s.btnShape).background(if (filled) p.a else if (on) p.a.copy(alpha = 0.18f) else Color.Transparent)
                 .then(if (on) Modifier.border(1.dp, p.a.copy(alpha = 0.6f), s.btnShape) else Modifier)
             ink = if (filled) p.bg else if (on) p.a else tint
@@ -299,7 +319,7 @@ fun Backdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> 
     Box(modifier.fillMaxSize().background(p.bg)) {
         Canvas(Modifier.fillMaxSize()) {
             when (s) {
-                Style.Legacy -> drawRect(Brush.verticalGradient(listOf(lerp(p.bg, p.c, 0.16f), p.bg, p.bg)))
+                Style.Legacy, Style.Static -> drawRect(Brush.verticalGradient(listOf(lerp(p.bg, p.c, 0.16f), p.bg, p.bg)))
                 Style.Retro -> {
                     drawRect(lerp(p.bg, p.c, 0.08f))
                     val step = 4.dp.toPx()

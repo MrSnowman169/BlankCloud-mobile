@@ -61,7 +61,7 @@ fun cardShape(): Shape = when (sty) {
     Style.Cyber -> CutCornerShape(topEnd = 16.dp, bottomStart = 16.dp)
     Style.Zen -> RoundedCornerShape(20.dp)
     Style.Cosmos -> RoundedCornerShape(24.dp)
-    Style.Legacy -> RoundedCornerShape(16.dp)
+    Style.Legacy, Style.Static -> RoundedCornerShape(16.dp)
 }
 
 /** A pressable card in the manner of the current style. */
@@ -78,7 +78,7 @@ fun Card(modifier: Modifier = Modifier, glow: Color? = null, onLong: (() -> Unit
         Style.Cyber -> p.panel.copy(alpha = 0.55f)
         Style.Zen -> Color.Transparent
         Style.Cosmos -> p.panel.copy(alpha = 0.5f)
-        Style.Legacy -> lerp(p.bg, p.text, 0.045f)
+        Style.Legacy, Style.Static -> lerp(p.bg, p.text, 0.045f)
     }
     val fill by animateColorAsState(if (pressed) lerp(rest.copy(alpha = 1f), p.a, 0.16f) else rest, tween(150, easing = FastOutSlowInEasing), label = "card")
     val line by animateColorAsState(when {

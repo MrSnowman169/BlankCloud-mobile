@@ -130,7 +130,7 @@ object Widgets {
         val l = look()
         val pic = cover.takeIf { coverUrl == l.track?.cover.orEmpty() }
         val p: Palette = if (l.theme == "adapted") autoTheme(pic?.let { coverAccent(Bitmap.createScaledBitmap(it, 48, 48, true)) } ?: l.accent) else paletteOf(l.theme, l.accent)
-        return WidgetArt.Spec(Style.of(l.style), p, l.track?.title ?: "BlankCloud", l.track?.artist.orEmpty(), pic, l.playing, l.liked, l.repeat, l.snow)
+        return WidgetArt.Spec(Style.of(l.style).look, p, l.track?.title ?: "BlankCloud", l.track?.artist.orEmpty(), pic, l.playing, l.liked, l.repeat, l.snow)
     }
 
     suspend fun preview(wDp: Int, hDp: Int, density: Float): Bitmap {

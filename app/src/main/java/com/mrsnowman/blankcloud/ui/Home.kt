@@ -105,10 +105,11 @@ fun HomeTab() {
     val folder = Ui.openFolder
     // a playlist opens in both modes: "Playlists from PC" live in the local one
     val key = when { list != null -> "l$list"; set.localMode && folder != null -> "f" + folder.path; else -> if (set.localMode) "home-local" else "home" }
+    val noMove = still
     androidx.compose.animation.AnimatedContent(key, transitionSpec = {
         val dir = if (targetState.startsWith("home")) -1 else 1
-        (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(240)) { it / 6 * dir } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240))) togetherWith
-            (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(180)) { -it / 6 * dir } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150)))
+        maybe(noMove, (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(240)) { it / 6 * dir } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240))) togetherWith
+            (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(180)) { -it / 6 * dir } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))))
     }, label = "home") { k ->
         Column(Modifier.fillMaxSize()) {
             when {

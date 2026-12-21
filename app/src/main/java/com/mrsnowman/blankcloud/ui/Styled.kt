@@ -126,7 +126,7 @@ fun Header(title: String, onBack: (() -> Unit)? = null, logo: Boolean = false, a
                 style = TextStyle(brush = Brush.horizontalGradient(listOf(p.a, p.b)), fontSize = 25.sp, fontWeight = FontWeight.Bold, fontFamily = sty.font))
             actions()
         }
-        Style.Legacy -> Row(Modifier.fillMaxWidth().padding(start = if (onBack != null) 4.dp else 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Style.Legacy, Style.Static -> Row(Modifier.fillMaxWidth().padding(start = if (onBack != null) 4.dp else 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) IconBtn(Icons.AutoMirrored.Rounded.ArrowBack, onClick = onBack)
             if (logo) { AppLogo(30.dp); Spacer(Modifier.width(10.dp)) }
             T(title, Modifier.weight(1f), color = p.a, size = 22.sp, bold = true)
@@ -145,7 +145,7 @@ fun Section(title: String) {
         }
         Style.Zen -> T(title.lowercase(), Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 6.dp), color = p.dim, size = 13.sp, spacing = 3.sp, align = TextAlign.Center)
         Style.Cosmos -> T("✧ $title", Modifier.padding(start = 20.dp, top = 16.dp, bottom = 4.dp), color = p.b, size = 14.sp, bold = true)
-        Style.Legacy -> T(title.uppercase(), Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp), color = p.dim, size = 12.sp, bold = true, spacing = 1.5.sp)
+        Style.Legacy, Style.Static -> T(title.uppercase(), Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp), color = p.dim, size = 12.sp, bold = true, spacing = 1.5.sp)
     }
 }
 
@@ -218,7 +218,7 @@ fun BigButton(text: String, modifier: Modifier = Modifier, primary: Boolean = fa
             ink = if (primary) p.bg else p.text
             box = m.clip(pill).background(if (primary) Brush.horizontalGradient(listOf(p.a, p.b)) else Brush.horizontalGradient(listOf(p.panel.copy(alpha = 0.7f), p.panel.copy(alpha = 0.7f)))).border(1.dp, p.line.copy(alpha = if (primary) 0f else 0.6f), pill)
         }
-        Style.Legacy -> {
+        Style.Legacy, Style.Static -> {
             ink = if (primary) p.bg else p.text
             box = m.clip(s.btnShape).background(if (primary) p.a else p.panel)
         }
@@ -236,7 +236,7 @@ fun Chip(text: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -
     val p = pal
     val s = sty
     val bg by animateColorAsState(if (on) (if (s == Style.Cyber) cyberYellow else p.a) else if (s == Style.Zen) Color.Transparent else p.panel, label = "chip")
-    val shape = when (s) { Style.Retro -> RoundedCornerShape(0.dp); Style.Cyber -> CutCornerShape(topEnd = 8.dp, bottomStart = 8.dp); Style.Legacy -> RoundedCornerShape(8.dp); else -> pill }
+    val shape = when (s) { Style.Retro -> RoundedCornerShape(0.dp); Style.Cyber -> CutCornerShape(topEnd = 8.dp, bottomStart = 8.dp); Style.Legacy, Style.Static -> RoundedCornerShape(8.dp); else -> pill }
     val m = when (s) {
         Style.Zen -> modifier.clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 7.dp)
         Style.Retro -> modifier.background(bg).border(1.dp, if (on) p.text else p.dim).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp)
@@ -310,7 +310,7 @@ fun NavBar(rail: Boolean) {
         Style.Cyber -> Modifier.background(p.bg.copy(alpha = 0.92f)).drawBehind { drawLine(p.a.copy(alpha = 0.6f), Offset(0f, 0f), Offset(if (rail) 0f else size.width, if (rail) size.height else 0f), 1.dp.toPx()) }
         Style.Zen -> Modifier.padding(horizontal = if (rail) 0.dp else 10.dp)
         Style.Cosmos -> Modifier.padding(horizontal = if (rail) 8.dp else 14.dp, vertical = 8.dp).clip(RoundedCornerShape(32.dp)).background(p.panel.copy(alpha = 0.8f)).border(1.dp, p.line.copy(alpha = 0.6f), RoundedCornerShape(32.dp))
-        Style.Legacy -> Modifier.background(lerp(p.bg, p.deep, 0.35f))
+        Style.Legacy, Style.Static -> Modifier.background(lerp(p.bg, p.deep, 0.35f))
     }
     if (rail) Column(Modifier.fillMaxHeight().width(if (s == Style.Retro || s == Style.Zen) 112.dp else 92.dp).then(bg)) { items.indices.forEach { Item(it, Modifier.weight(1f).fillMaxWidth()) } }
     else Row(Modifier.fillMaxWidth().then(bg).snowy(if (s == Style.Cosmos) RoundedCornerShape(32.dp) else androidx.compose.ui.graphics.RectangleShape).padding(vertical = if (s == Style.Retro) 0.dp else 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) { items.indices.forEach { Item(it, Modifier.weight(if (s == Style.Cosmos && Ui.tab == it) 2.2f else 1f)) } }
@@ -380,7 +380,7 @@ fun MiniPlayer() {
                 Buttons()
             }
         }
-        Style.Legacy -> Column(Modifier.fillMaxWidth().snowy().background(lerp(p.bg, p.deep, 0.75f)).then(open)) {
+        Style.Legacy, Style.Static -> Column(Modifier.fillMaxWidth().snowy().background(lerp(p.bg, p.deep, 0.75f)).then(open)) {
             Canvas(Modifier.fillMaxWidth().height(2.dp)) { drawRect(Brush.horizontalGradient(listOf(p.a, p.b)), size = Size(size.width * frac, size.height)) }
             Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Thumb(t.cover, 42.dp); Spacer(Modifier.width(10.dp))
@@ -459,7 +459,7 @@ fun TrackRow(t: Track, index: Int = -1, current: Boolean = false, sub: String? =
             if (dur.isNotEmpty()) T(dur, Modifier.border(1.dp, (if (current) cyberYellow else p.c).copy(alpha = 0.6f)).padding(horizontal = 5.dp, vertical = 1.dp), color = if (current) cyberYellow else p.dim, size = 11.sp)
             More()
         }
-        Style.Legacy -> Row(base.then(if (current) Modifier.background(p.a.copy(alpha = 0.10f)) else Modifier).then(click).padding(start = 14.dp, end = 6.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        Style.Legacy, Style.Static -> Row(base.then(if (current) Modifier.background(p.a.copy(alpha = 0.10f)) else Modifier).then(click).padding(start = 14.dp, end = 6.dp, top = 7.dp, bottom = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             Thumb(t.cover, 46.dp, round = t.kind == "artist"); Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) { T(title, color = if (current) p.play else p.text, bold = current, size = 15.sp); T(under, color = p.dim, size = 12.sp) }
             if (tag != null && !page) { T(tag.first, color = tag.second, size = 11.sp, bold = true); Spacer(Modifier.width(8.dp)) }

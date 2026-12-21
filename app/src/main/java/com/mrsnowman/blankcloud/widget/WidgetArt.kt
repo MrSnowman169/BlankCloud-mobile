@@ -67,7 +67,7 @@ object WidgetArt {
         fun oval(r: RectF) = Path().apply { addOval(r, Path.Direction.CW) }
 
         fun coverShape(r: RectF): Path = when (st) {
-            Style.Legacy -> if (wide) oval(r) else Path().apply { addRect(r, Path.Direction.CW) }
+            Style.Legacy, Style.Static -> if (wide) oval(r) else Path().apply { addRect(r, Path.Direction.CW) }
             Style.Retro -> Path().apply { addRect(r, Path.Direction.CW) }
             Style.Cyber -> cut(r, min(r.height(), r.width()) * 0.14f)
             Style.Zen, Style.Cosmos -> oval(r)
@@ -126,7 +126,7 @@ object WidgetArt {
                     c.drawCircle(q.centerX() + q.width() * 0.35f, q.centerY() + q.height() * 0.36f, 2.6f * d, fill(p.b.i()))
                     c.restore()
                 }
-                Style.Legacy -> {}
+                Style.Legacy, Style.Static -> {}
             }
         }
 
@@ -134,7 +134,7 @@ object WidgetArt {
 
         fun body(shape: Path, all: RectF) {
             when (st) {
-                Style.Legacy -> c.drawPath(shape, fill(panel.i()))
+                Style.Legacy, Style.Static -> c.drawPath(shape, fill(panel.i()))
                 Style.Retro -> {
                     c.drawPath(shape, fill(panel.i()))
                     var y = 0f; fill(Color.Black.i(0.16f)); while (y < h) { c.drawRect(0f, y, w, y + 1.5f * d, pt); y += 3f * d }
@@ -236,7 +236,7 @@ object WidgetArt {
             var col = p.bg.i()
             if (bare) col = ink
             else when (st) {
-                Style.Legacy -> {
+                Style.Legacy, Style.Static -> {
                     c.drawCircle(x, y, r * 1.55f, shade(RadialGradient(x, y, r * 1.55f, intArrayOf(p.a.i(0.5f), p.a.i(0.42f), p.a.i(0f)), floatArrayOf(0f, 0.6f, 1f), Shader.TileMode.CLAMP)))
                     c.drawCircle(x, y, r, fill(p.a.i()))
                 }
@@ -289,7 +289,7 @@ object WidgetArt {
         fun strip(): Art {
             val all = RectF(0f, 0f, w, h)
             val legacy = st == Style.Legacy
-            val round = when (st) { Style.Legacy -> h / 2; Style.Cosmos -> min(h / 2, 28 * d); Style.Zen -> 14 * d; else -> 0f }
+            val round = when (st) { Style.Legacy, Style.Static -> h / 2; Style.Cosmos -> min(h / 2, 28 * d); Style.Zen -> 14 * d; else -> 0f }
             val shape = if (st == Style.Cyber) cut(all, min(18 * d, h * 0.2f)) else rounded(all, round)
             body(shape, all)
             val pad = if (legacy) h * 0.066f else max(8 * d, h * 0.11f)
@@ -330,8 +330,8 @@ object WidgetArt {
             val panelH = (h * 0.45f).coerceIn(min(104 * d, h * 0.62f), max(h * 0.45f, 104 * d).coerceAtMost(210 * d).coerceAtLeast(min(104 * d, h * 0.62f)))
             val top = h - panelH
             val bottomR = min(w * 0.46f, panelH * 0.78f)
-            val round = when (st) { Style.Legacy -> bottomR; Style.Cosmos -> 28 * d; Style.Zen -> 14 * d; else -> 0f }
-            val shape = when (st) { Style.Legacy -> rounded(all, 20 * d, bottomR); Style.Cyber -> cut(all, 20 * d); else -> rounded(all, round) }
+            val round = when (st) { Style.Legacy, Style.Static -> bottomR; Style.Cosmos -> 28 * d; Style.Zen -> 14 * d; else -> 0f }
+            val shape = when (st) { Style.Legacy, Style.Static -> rounded(all, 20 * d, bottomR); Style.Cyber -> cut(all, 20 * d); else -> rounded(all, round) }
             if (legacy) {
                 c.save(); c.clipPath(shape)
                 // the picture goes on under the glassy upper edge of the panel

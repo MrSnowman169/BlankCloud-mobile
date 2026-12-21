@@ -81,19 +81,22 @@ class Deck(
  * goes left and the controls right. With [lyrics] on, the cover shrinks and the text takes the room.
  */
 @Composable
-fun DeckPane(d: Deck, modifier: Modifier = Modifier, lyrics: (@Composable (Modifier) -> Unit)? = null, lv: Levels? = null, live: Boolean = false, orb: Boolean = false, extra: @Composable () -> Unit = {}) {
+fun DeckPane(d: Deck, modifier: Modifier = Modifier, lyrics: (@Composable (Modifier) -> Unit)? = null, lv: Levels? = null, live0: Boolean = false, orb: Boolean = false, extra: @Composable () -> Unit = {}) {
     val p = pal
     val tick = frameTime()
     val pos = remember(tick) { d.pos() }
     val frac = if (d.dur > 0) (pos / d.dur).toFloat().coerceIn(0f, 1f) else 0f
     val t = d.track
-    val spin = d.playing && !d.buffering
+    val noMove = still
+    // the Static style: the cover faces you and stays, it neither spins nor jumps to the beat
+    val spin = d.playing && !d.buffering && !noMove
+    val live = live0 && !noMove
     @Composable
     fun Titles(center: Boolean, small: Boolean = false) {
         // a new track: the old title leaves upwards, the new one rises into its place
         androidx.compose.animation.AnimatedContent(t, transitionSpec = {
-            (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(300)) { it / 2 } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300))) togetherWith
-                (androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { -it / 2 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)))
+            maybe(noMove, (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(300)) { it / 2 } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300))) togetherWith
+                (androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { -it / 2 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))))
         }, contentKey = { it?.key }, label = "titles") { tr ->
             Column(if (center) Modifier.fillMaxWidth() else Modifier, horizontalAlignment = if (center) Alignment.CenterHorizontally else Alignment.Start) {
                 if (d.caption.isNotEmpty() && !small) T(d.caption, color = p.dim, size = 12.sp, upper = true, spacing = 1.sp)
@@ -201,7 +204,7 @@ fun PlayerScreen() {
             }
         }
         DeckPane(deck, Modifier.weight(1f), lyrics = if (Ui.karaoke) ({ m -> LyricsView(lyr, lyrState, { Player.position }, Player.duration, set.karaokeSize, m) { Player.seek(it) } }) else null,
-            lv = lv, live = set.liveCover, orb = viz == "orb") {
+            lv = lv, live0 = set.liveCover, orb = viz == "orb") {
             if (!Ui.karaoke && viz != "off" && viz != "orb") { Spacer(Modifier.height(8.dp)); Visualizer(lv, viz, Modifier.fillMaxWidth().height(46.dp)) }
         }
     }

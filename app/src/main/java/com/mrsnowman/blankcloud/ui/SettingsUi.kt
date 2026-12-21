@@ -107,9 +107,10 @@ private fun SwitchRow(title: String, sub: String, on: Boolean, onChange: (Boolea
 
 @Composable
 fun SettingsTab() {
+    val noMove = still
     AnimatedContent(Ui.setPage, transitionSpec = {
         val dir = if (targetState.isEmpty()) -1 else 1
-        (slideInHorizontally(tween(240)) { it / 5 * dir } + fadeIn(tween(240))) togetherWith (slideOutHorizontally(tween(180)) { -it / 5 * dir } + fadeOut(tween(150)))
+        maybe(noMove, (slideInHorizontally(tween(240)) { it / 5 * dir } + fadeIn(tween(240))) togetherWith (slideOutHorizontally(tween(180)) { -it / 5 * dir } + fadeOut(tween(150))))
     }, label = "settings") { page ->
         when (page) {
             "sound" -> SoundPage()
@@ -203,6 +204,10 @@ private fun StyleCard(st: Style, on: Boolean, modifier: Modifier = Modifier, onC
                     drawCircle(p.c, w * 0.26f, Offset(w / 2, h * 0.36f)); drawCircle(p.bg, w * 0.06f, Offset(w / 2, h * 0.36f))
                     for (k in 0..2) drawRoundRect(if (k == 0) p.a else p.deep, Offset(w * 0.14f, h * (0.68f + k * 0.09f)), Size(w * (0.72f - k * 0.14f), h * 0.045f), androidx.compose.ui.geometry.CornerRadius(6f))
                 }
+                Style.Static -> { // Legacy with a cover that faces you, and nothing but the bars moving
+                    drawRoundRect(p.c, Offset(w * 0.26f, h * 0.14f), Size(w * 0.48f, w * 0.48f), androidx.compose.ui.geometry.CornerRadius(8f))
+                    for (k in 0..6) drawRect(p.a, Offset(w * (0.16f + k * 0.1f), h * (0.74f - (k * 37 % 5) * 0.025f)), Size(w * 0.06f, h * (0.08f + (k * 37 % 5) * 0.025f)))
+                }
                 Style.Retro -> {
                     drawRect(p.a, Offset(w * 0.08f, h * 0.08f), Size(w * 0.84f, h * 0.13f))
                     for (k in 0..3) drawRect(if (k == 1) p.text else p.dim, Offset(w * 0.12f, h * (0.30f + k * 0.11f)), Size(w * (if (k == 1) 0.76f else 0.55f), h * 0.05f))
@@ -264,9 +269,13 @@ private fun LookPage() {
             }
         }
         Group(S("set.style")) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Style.entries.forEach { s -> StyleCard(s, s.id == set.style, Modifier.weight(1f)) { Store.update { it.copy(style = s.id) } } }
+            // six styles: two rows of three, so the pictures stay readable
+            Style.entries.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { s -> StyleCard(s, s.id == set.style, Modifier.weight(1f)) { Store.update { it.copy(style = s.id) } } }
+                }
             }
+            if (set.style == Style.Static.id) T(S("set.staticNote"), color = p.dim, size = 12.sp, lines = 3)
             T(S("set.pcNote"), color = p.dim, size = 12.sp, lines = 3)
         }
         Group(S("set.viz")) {

@@ -120,7 +120,7 @@ private fun CoverCore(url: String, playing: Boolean, modifier: Modifier = Modifi
     val s = sty
     val click = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
     when (s) {
-        Style.Legacy -> {
+        Style.Legacy, Style.Static -> {
             val deg = rememberSpin(playing)
             Box(modifier.aspectRatio(1f).clip(CircleShape).then(click).rotate(deg), contentAlignment = Alignment.Center) {
                 Art(url, Modifier.fillMaxSize())

@@ -141,7 +141,8 @@ fun AppRoot() {
     val adapted = set.theme == "adapted"
     val accent = adaptedAccent(now.track?.cover.orEmpty(), adapted)
     val base = if (adapted) autoTheme(accent.ifEmpty { set.accent }).copy(name = "adapted") else paletteOf(set.theme, set.accent)
-    BcTheme(animated(base), Style.of(set.style)) {
+    val style = Style.of(set.style)
+    BcTheme(animated(base, if (style.still) 0 else 700), style) { // Static: the new colors at once
         Backdrop(Modifier.snowTouch()) {
             androidx.compose.animation.Crossfade(set.setupDone, label = "setup") { done -> if (!done) Onboarding() else Box(Modifier.fillMaxSize()) { Main() } }
             Toast()
@@ -293,9 +294,10 @@ private fun Main() {
     val tabs: @Composable (Modifier) -> Unit = { m ->
         // a tab or a page opened over it; screens slide in from the side they come from
         val key = if (Ui.browse.isNotEmpty() && Ui.tab <= 1) 100 + Ui.browse.size else Ui.tab
+        val noMove = still
         AnimatedContent(key, m, transitionSpec = {
             val dir = if (targetState > initialState) 1 else -1
-            (slideInHorizontally(tween(260)) { it / 6 * dir } + fadeIn(tween(260))) togetherWith (slideOutHorizontally(tween(200)) { -it / 6 * dir } + fadeOut(tween(160)))
+            maybe(noMove, (slideInHorizontally(tween(260)) { it / 6 * dir } + fadeIn(tween(260))) togetherWith (slideOutHorizontally(tween(200)) { -it / 6 * dir } + fadeOut(tween(160))))
         }, label = "tabs") { k ->
             Box(Modifier.fillMaxSize()) {
                 when {
@@ -304,7 +306,7 @@ private fun Main() {
                     k == 1 -> SearchTab()
                     k == 2 -> { // the remote wears the computer's theme and style
                         val st = pc
-                        if (st != null && st.theme.a.isNotEmpty()) BcTheme(animated(paletteOf(st.theme)), Style.of(st.style)) { Backdrop { PcTab() } } else PcTab()
+                        if (st != null && st.theme.a.isNotEmpty()) BcTheme(animated(paletteOf(st.theme), if (Style.of(st.style).still) 0 else 700), Style.of(st.style)) { Backdrop { PcTab() } } else PcTab()
                     }
                     else -> SettingsTab()
                 }
