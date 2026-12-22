@@ -66,7 +66,7 @@ The switch at the top of the Music tab turns the app into a local player.
 
 - An **equalizer curve** with presets and bass boost; **volume up to 200 %**; a choice of streaming quality.
 - **Live visualizers** driven by the sound itself, and a cover that jumps to the beat.
-- Plays **in the background and with the screen off**; controls in the notification and on headphones. Swipe the app away from the recent apps and the music stops.
+- Plays **in the background and with the screen off**; controls in the notification and on headphones. Swipe the app away from the recent apps and the music stops. Headphones unplugged or Bluetooth gone: a pause, or, with **Sound → Pause when headphones disconnect** off, the music goes on from the speaker.
 - **Updates**: when a new version comes out, the settings show an **"Update the app"** button; after an update a "What's new" window shows once.
 
 <a name="look"></a>

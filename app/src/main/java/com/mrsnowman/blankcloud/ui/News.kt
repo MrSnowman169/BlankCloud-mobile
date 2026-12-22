@@ -45,6 +45,7 @@ private val notes: List<Pair<String, List<List<String>>>> = listOf(
             "Адаптивная тема: цвет из случайного места обложки, свой для каждого трека",
             "Стиль ASCII, как в консоли: рамки из символов, моноширинный шрифт, обложка пиксель-артом",
             "Рекомендации на главной: «Для тебя» и «Может понравиться», как на ПК (выключаются в настройках)",
+            "«Звук → Пауза при отключении наушников»: выключи, и музыка продолжит играть из динамика",
         ),
         listOf(
             "Версія 2.20, як на ПК",
@@ -54,6 +55,7 @@ private val notes: List<Pair<String, List<List<String>>>> = listOf(
             "Адаптивна тема: колір із випадкового місця обкладинки, свій для кожного треку",
             "Стиль ASCII, як у консолі: рамки із символів, моноширинний шрифт, обкладинка піксель-артом",
             "Рекомендації на головній: «Для тебе» і «Може сподобатися», як на ПК (вимикаються в налаштуваннях)",
+            "«Звук → Пауза при відключенні навушників»: вимкни, і музика гратиме далі з динаміка",
         ),
         listOf(
             "Version 2.20, as on the PC",
@@ -63,6 +65,7 @@ private val notes: List<Pair<String, List<List<String>>>> = listOf(
             "Adapted theme: a color from a random spot of the cover, a new one for every track",
             "The ASCII style, like the terminal: frames of characters, a monospace font, a pixel-art cover",
             "Recommendations on the home screen: For you and You may like, as on the PC (off in the settings)",
+            "Sound → Pause when headphones disconnect: turn it off and the music goes on from the speaker",
         ),
     ),
     "1.08" to listOf(
