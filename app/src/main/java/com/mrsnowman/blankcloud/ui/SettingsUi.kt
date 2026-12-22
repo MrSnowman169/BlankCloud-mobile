@@ -186,6 +186,9 @@ private fun SoundPage() {
         Section(S("p.eq"))
         Panel(Modifier.padding(horizontal = 12.dp).fillMaxWidth()) { Column { EqPanel() } }
         T(S("l.formats"), Modifier.padding(horizontal = 18.dp, vertical = 12.dp), color = p.dim, size = 12.sp, lines = 3)
+        Group(S("set.headphones")) {
+            SwitchRow(S("set.pauseUnplug"), S("set.pauseUnplugNote"), set.pauseOnUnplug) { v -> Player.setPauseOnUnplug(v) }
+        }
     }
 }
 

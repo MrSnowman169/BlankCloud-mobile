@@ -104,7 +104,7 @@ object Player {
         exo = ExoPlayer.Builder(app, renderers.setEnableAudioFloatOutput(true))
             .setMediaSourceFactory(DefaultMediaSourceFactory(app).setDataSourceFactory(resolving))
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
-            .setHandleAudioBecomingNoisy(true)
+            .setHandleAudioBecomingNoisy(Store.s.pauseOnUnplug) // headphones unplugged / Bluetooth gone: pause (Settings → Sound)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         exo.addListener(object : androidx.media3.common.Player.Listener {
@@ -269,6 +269,12 @@ object Player {
     private var loudId = C.AUDIO_SESSION_ID_UNSET
 
     /** 100…200 %, the same curve as on the desktop (mpv): 200 % is about +18 dB, held back by a limiter. */
+    /** On: the music pauses when wired or Bluetooth headphones go away. Off: it goes on, from the speaker. */
+    fun setPauseOnUnplug(on: Boolean) {
+        Store.update { it.copy(pauseOnUnplug = on) }
+        if (::exo.isInitialized) exo.setHandleAudioBecomingNoisy(on)
+    }
+
     fun applyBoost(pct: Int) {
         runCatching {
             val id = exo.audioSessionId
